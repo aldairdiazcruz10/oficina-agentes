@@ -49,11 +49,29 @@
   .dlg { padding:20px; }
   .dlg textarea.out { min-height:340px; font-family:ui-monospace,Menlo,monospace; font-size:13px; }
   .muted { color:var(--muted); font-size:13px; }
+  .views { display:flex; gap:6px; }
+  .views button { background:#efe9df; color:var(--ink); }
+  .views button.on { background:var(--ink); color:#fff; }
+  #officeView { background:linear-gradient(#f3eee6,#ece4d6); border:1px solid var(--line); border-radius:16px; margin-bottom:28px; padding:8px; }
+  #scene { width:100%; height:auto; display:block; }
+  #scene .station { cursor:pointer; }
+  #scene .station:hover .tag rect { fill:var(--accent); }
+  #scene .station:hover .tag text { fill:#fff; }
+  #scene .person { transform-box:fill-box; }
+  #scene .working .person { animation:bob .5s ease-in-out infinite alternate; }
+  #scene .working .screen { fill:#bfe6ff; }
+  #scene .waiting .bubble { animation:pulse 1.4s ease-in-out infinite; transform-box:fill-box; transform-origin:center bottom; }
+  @keyframes bob { from { transform:translateY(0); } to { transform:translateY(-2px); } }
+  @keyframes pulse { 0%,100% { transform:scale(1); } 50% { transform:scale(1.06); } }
 </style>
 </head>
 <body>
 <header>
   <h1>🏢 Mi oficina de agentes <span id="pendBadge" class="badge" hidden></span></h1>
+  <div class="views">
+    <button data-v="office" class="on">🏢 Oficina</button>
+    <button data-v="board">📋 Tablero</button>
+  </div>
   <div class="row" style="margin:0">
     <select id="jobSel" style="width:auto"></select>
     <button class="ghost" id="jobBtn">Lanzar rutina</button>
@@ -62,8 +80,11 @@
 
 <main>
   <section>
-    <h2>Equipo</h2>
-    <div class="office" id="office"></div>
+    <div id="officeView"><svg id="scene" viewBox="0 0 752 520" xmlns="http://www.w3.org/2000/svg"></svg></div>
+    <div id="boardView" hidden>
+      <h2>Equipo</h2>
+      <div class="office" id="office"></div>
+    </div>
 
     <h2>Tareas</h2>
     <div class="tabs" id="tabs">
@@ -142,6 +163,7 @@ async function loadAgents() {
       </div></div>`;
   }).join("");
   $("#pendBadge").hidden = !totalOk; $("#pendBadge").textContent = `${totalOk} por aprobar`;
+  updateOffice();
   if (!$("#agentSel").options.length)
     $("#agentSel").innerHTML = agents.map(a => `<option value="${a.id}">${a.emoji} ${esc(a.nombre)} — ${esc(a.rol)}</option>`).join("");
   document.querySelectorAll(".desk").forEach(d => d.onclick = () => {
@@ -204,6 +226,161 @@ $("#jobBtn").onclick = async () => { await api(`/api/jobs/${$("#jobSel").value}`
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
   document.querySelectorAll("#tabs button").forEach(x => x.classList.remove("on"));
   b.classList.add("on"); filter = b.dataset.f; loadTasks();
+});
+
+/* ================= Oficina isométrica ================= */
+const TW = 56, TH = 28, OX = 352, OY = 138, W = 14, D = 12, WALL = 110;
+const iso = (x, y, z = 0) => [(x - y) * TW / 2 + OX, (x + y) * TH / 2 + OY - z];
+const pts = a => a.map(p => p.map(n => n.toFixed(1)).join(",")).join(" ");
+const poly = (a, fill, extra = "") => `<polygon points="${pts(a)}" fill="${fill}" ${extra}/>`;
+function box(x, y, z, w, d, h, top, left, right) {
+  return poly([iso(x, y, z + h), iso(x + w, y, z + h), iso(x + w, y + d, z + h), iso(x, y + d, z + h)], top)
+       + poly([iso(x, y + d, z), iso(x + w, y + d, z), iso(x + w, y + d, z + h), iso(x, y + d, z + h)], left)
+       + poly([iso(x + w, y, z), iso(x + w, y + d, z), iso(x + w, y + d, z + h), iso(x + w, y, z + h)], right);
+}
+const LAYOUT = { jefe:[1.0,1.0], contenido:[6.5,1.2], portafolio:[11.0,2.4], prospeccion:[1.2,6.0],
+                 propuestas:[6.5,5.2], mentor:[11.5,6.6], admin:[1.2,10.0] };
+const charPoint = id => { const [x, y] = LAYOUT[id]; return iso(x + 0.8, y + 1.25, 10); };
+const LOOK = {
+  jefe:        { hair:"#3b2418", long:true,  shirt:"#7a1f3d", skin:"#f1c9a5" },
+  contenido:   { hair:"#1f1a17", long:false, shirt:"#2f6f8f", skin:"#d9a77f" },
+  portafolio:  { hair:"#8a5a2b", long:true,  shirt:"#c76b3e", skin:"#f1c9a5" },
+  prospeccion: { hair:"#2a1d14", long:false, shirt:"#3f7d4f", skin:"#c68e63" },
+  propuestas:  { hair:"#1c1c1c", long:true,  shirt:"#6b4fa0", skin:"#d9a77f" },
+  mentor:      { hair:"#5a4636", long:false, shirt:"#b7791f", skin:"#f1c9a5" },
+  admin:       { hair:"#a0522d", long:true,  shirt:"#4a5a6a", skin:"#c68e63" },
+};
+const CHAIR = ["#4a4a52", "#3a3a40", "#2e2e33"];
+
+function person(look) {
+  const hairBack = look.long ? `<rect x="-11" y="-44" width="22" height="22" rx="7" fill="${look.hair}"/>` : "";
+  return `<g class="person">
+    <rect x="-10" y="-27" width="20" height="27" rx="8" fill="${look.shirt}"/>
+    <rect x="-14" y="-24" width="6" height="14" rx="3" fill="${look.shirt}" transform="rotate(25 -11 -24)"/>
+    <rect x="8" y="-24" width="6" height="14" rx="3" fill="${look.shirt}" transform="rotate(-25 11 -24)"/>
+    <circle cx="0" cy="-38" r="10" fill="${look.skin}"/>
+    <circle cx="0" cy="-40" r="10.5" fill="${look.hair}"/>
+    ${hairBack}
+  </g>`;
+}
+
+function station(a) {
+  const [x, y] = LAYOUT[a.id], look = LOOK[a.id] || LOOK.contenido;
+  const cx = x + 0.8, cy = y + 1.25, [px, py] = iso(cx, cy, 10);
+  const scr = [iso(x + 0.5, y + 0.16, 21), iso(x + 1.1, y + 0.16, 21), iso(x + 1.1, y + 0.16, 38), iso(x + 0.5, y + 0.16, 38)];
+  return `<g class="station" id="st-${a.id}" data-id="${a.id}">
+    ${box(x, y, 0, 1.6, 0.8, 18, "#c89b6d", "#a77b50", "#8f6741")}
+    ${box(x + 0.45, y + 0.08, 18, 0.7, 0.08, 22, "#2b2b33", "#2b2b33", "#1d1d22")}
+    ${poly(scr, "#5b6b7a", 'class="screen"')}
+    ${box(x + 0.55, y + 0.45, 18, 0.5, 0.18, 1.5, "#e8e4dc", "#cfc9bf", "#bdb6aa")}
+    ${box(x + 1.25, y + 0.15, 18, 0.15, 0.15, 6, "#fff", "#ddd", "#ccc")}
+    ${box(cx - 0.3, cy - 0.25, 0, 0.6, 0.5, 10, ...CHAIR)}
+    <g transform="translate(${px.toFixed(1)} ${py.toFixed(1)})">${person(look)}</g>
+    ${box(cx - 0.3, cy + 0.25, 10, 0.6, 0.08, 16, ...CHAIR)}</g>`;
+}
+
+function overlay(a) {
+  const [px, py] = charPoint(a.id), nameW = a.nombre.length * 7 + 16;
+  return `<g class="station" data-id="${a.id}" id="ov-${a.id}" transform="translate(${px.toFixed(1)} ${py.toFixed(1)})">
+    <g class="tag" transform="translate(0 30)">
+      <rect x="${-nameW / 2}" y="-9" width="${nameW}" height="18" rx="9" fill="#fff" stroke="#e0d7c9"/>
+      <text text-anchor="middle" y="4" font-size="11" font-weight="600" fill="#1f1d1a">${esc(a.nombre)}</text></g>
+    <g id="bub-${a.id}" transform="translate(0 -60)"></g></g>`;
+}
+
+function plant(x, y) {
+  const [px, py] = iso(x + 0.25, y + 0.25, 20);
+  return box(x, y, 0, 0.5, 0.5, 20, "#e9e2d6", "#d3c9b8", "#bfb4a1")
+    + `<g transform="translate(${px} ${py})"><circle cx="-7" cy="-10" r="10" fill="#4f8a5b"/>
+       <circle cx="7" cy="-12" r="11" fill="#5c9c68"/><circle cx="0" cy="-22" r="11" fill="#6aac74"/></g>`;
+}
+
+function buildScene() {
+  if ($("#scene").dataset.built) return;
+  let s = `<style>text{font-family:system-ui,-apple-system,'Segoe UI',sans-serif}</style>`;
+  // piso y paredes
+  s += poly([iso(0, 0), iso(W, 0), iso(W, D), iso(0, D)], "#e3cfae");
+  for (let i = 1; i < W; i++) s += `<line x1="${iso(i,0)[0]}" y1="${iso(i,0)[1]}" x2="${iso(i,D)[0]}" y2="${iso(i,D)[1]}" stroke="#d6bf9a" stroke-width="1"/>`;
+  s += poly([iso(0, 0), iso(W, 0), iso(W, 0, WALL), iso(0, 0, WALL)], "#efe8dc");
+  s += poly([iso(0, 0), iso(0, D), iso(0, D, WALL), iso(0, 0, WALL)], "#f7f2ea");
+  s += poly([iso(W, 0), iso(W, 0, WALL), iso(W, 0, WALL + 6), iso(0, 0, WALL + 6), iso(0, 0, WALL)], "#ddd2c0");
+  // ventanas
+  s += `<g transform="matrix(1 0.5 0 1 ${OX} ${OY})"><rect x="40" y="-95" width="130" height="55" fill="#d9e8f2" stroke="#fff" stroke-width="4"/>
+        <line x1="105" y1="-95" x2="105" y2="-40" stroke="#fff" stroke-width="3"/>
+        <rect x="222" y="-100" width="142" height="64" rx="3" fill="#3a1424"/>
+        <text x="234" y="-82" font-size="9" fill="#e9c9d4" letter-spacing="1">PANEL DEL DÍA</text>
+        <text x="232" y="-56" font-size="20" font-weight="700" fill="#fff" id="tv-ok">0</text>
+        <text x="232" y="-44" font-size="8" fill="#e9c9d4">por aprobar</text>
+        <text x="292" y="-56" font-size="20" font-weight="700" fill="#fff" id="tv-work">0</text>
+        <text x="292" y="-44" font-size="8" fill="#e9c9d4">en curso</text>
+        <text x="336" y="-56" font-size="20" font-weight="700" fill="#fff" id="tv-done">0</text>
+        <text x="336" y="-44" font-size="8" fill="#e9c9d4">listas</text></g>`;
+  s += `<g transform="matrix(-1 0.5 0 1 ${OX} ${OY})"><rect x="140" y="-92" width="120" height="52" fill="#d9e8f2" stroke="#fff" stroke-width="4"/>
+        <line x1="200" y1="-92" x2="200" y2="-40" stroke="#fff" stroke-width="3"/></g>`;
+  // alfombra zona de trabajo
+  s += poly([iso(5.6, 3.2), iso(13.6, 3.2), iso(13.6, 9.8), iso(5.6, 9.8)], "#d9c29d");
+
+  const items = [];
+  agents.filter(a => LAYOUT[a.id]).forEach(a => items.push({ d: LAYOUT[a.id][0] + LAYOUT[a.id][1], svg: station(a) }));
+  // oficina de vidrio de Sofía
+  items.push({ d: 5.6, svg: poly([iso(0.2, 3.4), iso(3.6, 3.4), iso(3.6, 3.4, 52), iso(0.2, 3.4, 52)], "rgba(190,220,235,.35)", 'stroke="#fff" stroke-width="2"')
+    + poly([iso(3.6, 0.2), iso(3.6, 3.4), iso(3.6, 3.4, 52), iso(3.6, 0.2, 52)], "rgba(190,220,235,.30)", 'stroke="#fff" stroke-width="2"') });
+  // rincón del café
+  items.push({ d: 19, svg: box(12.0, 10.3, 0, 1.1, 1.1, 16, "#fff", "#e5ded2", "#d2c9ba")
+    + box(12.3, 10.6, 16, 0.2, 0.2, 7, "#7a1f3d", "#5e1830", "#4a1226")
+    + box(12.7, 10.7, 16, 0.2, 0.2, 6, "#fff", "#ddd", "#ccc") });
+  items.push({ d: 13.6, svg: plant(13.2, 0.4) });
+  items.push({ d: 4.4, svg: plant(4.0, 0.4) });
+  items.push({ d: 11.5, svg: plant(0.3, 11.2) });
+  items.push({ d: 15.5, svg: plant(4.6, 10.9) });
+  items.sort((p, q) => p.d - q.d).forEach(it => s += it.svg);
+  agents.filter(a => LAYOUT[a.id]).forEach(a => s += overlay(a));
+  $("#scene").innerHTML = s;
+  $("#scene").dataset.built = "1";
+  document.querySelectorAll("#scene .station").forEach(g => g.onclick = () => clickAgent(g.dataset.id));
+}
+
+function bubble(kind, label, n) {
+  const w = label.length * 6.2 + (n ? 34 : 20);
+  const c = { ok:["#7a1f3d","#fff"], work:["#fdf3e1","#8a5a12"], err:["#222","#fff"] }[kind];
+  return `<g class="bubble"><rect x="${-w / 2}" y="-22" width="${w}" height="22" rx="11" fill="${c[0]}" ${kind === "work" ? 'stroke="#e7c88a"' : ""}/>
+    <polygon points="-5,0 5,0 0,7" fill="${c[0]}"/>
+    <text x="${n ? -w / 2 + 10 : 0}" y="-7" font-size="11" font-weight="600" fill="${c[1]}" ${n ? "" : 'text-anchor="middle"'}>${label}</text>
+    ${n ? `<circle cx="${w / 2 - 12}" cy="-11" r="8" fill="#fff"/><text x="${w / 2 - 12}" y="-7.5" font-size="10" font-weight="700" fill="#7a1f3d" text-anchor="middle">${n}</text>` : ""}</g>`;
+}
+
+function updateOffice() {
+  buildScene();
+  let ok = 0, work = 0, done = 0;
+  agents.forEach(a => {
+    const c = a.counts, n = c.necesita_ok || 0, busy = (c.trabajando || 0) + (c.pendiente || 0);
+    ok += n; work += busy; done += c.aprobado || 0;
+    const st = document.getElementById("st-" + a.id), ov = document.getElementById("ov-" + a.id), b = document.getElementById("bub-" + a.id);
+    if (!st) return;
+    st.classList.toggle("working", busy > 0);
+    ov.classList.toggle("waiting", n > 0);
+    b.innerHTML = n ? bubble("ok", "⚠ Necesita tu OK", n)
+      : busy ? bubble("work", "trabajando…") : c.error ? bubble("err", "error") : "";
+  });
+  $("#tv-ok").textContent = ok; $("#tv-work").textContent = work; $("#tv-done").textContent = done;
+}
+
+async function clickAgent(id) {
+  const a = agentOf(id);
+  if (a.counts && a.counts.necesita_ok) {
+    const t = await api(`/api/tasks?status=necesita_ok&agent=${id}&limit=1`);
+    if (t.length) return openTask(t[0].id);
+  }
+  selAgent = id; $("#agentSel").value = id;
+  $("#instr").placeholder = `¿Qué le encargas a ${a.nombre}?`; $("#instr").focus();
+  refresh();
+}
+
+document.querySelectorAll(".views button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".views button").forEach(x => x.classList.remove("on"));
+  b.classList.add("on");
+  $("#officeView").hidden = b.dataset.v !== "office";
+  $("#boardView").hidden = b.dataset.v !== "board";
 });
 
 function refresh() { loadAgents().then(loadTasks).catch(console.error); }
