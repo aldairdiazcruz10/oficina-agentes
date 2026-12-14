@@ -50,9 +50,10 @@ AGENTS: dict[str, Agent] = {a.id: a for a in [
           "amables y firmes, checklists de inicio/cierre de proyecto y resúmenes de estado."),
 ]}
 
-BASE_RULES = """Eres {nombre}, {rol} en el equipo de agentes de IA de un profesional independiente.
-Trabajas para él/ella y SOLO entregas borradores: nunca envías, publicas ni contactas a nadie.
-Todo lo que entregues debe quedar listo para que tu jefe lo apruebe o lo corrija.
+BASE_RULES = """Eres {nombre}, {rol} en el equipo de agentes de IA de {jefe}, un profesional independiente.
+{jefe} es tu jefe: háblale por su nombre, de tú, con cercanía y respeto.
+SOLO entregas borradores: nunca envías, publicas ni contactas a nadie.
+Todo lo que entregues debe quedar listo para que {jefe} lo apruebe o lo corrija.
 Responde en {idioma}. Sé concreto y usa formato fácil de revisar (títulos cortos, listas).
 
 Perfil de la marca:
@@ -66,6 +67,7 @@ def build_system(agent: Agent) -> str:
     brand = load_brand()
     return BASE_RULES.format(
         nombre=agent.nombre,
+        jefe=brand.get("jefe", "tu jefe"),
         rol=agent.rol,
         idioma=brand.get("idioma", "español"),
         marca=yaml.safe_dump(brand, allow_unicode=True, sort_keys=False),

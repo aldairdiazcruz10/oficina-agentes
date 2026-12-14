@@ -201,7 +201,7 @@
 <main>
   <section>
     <div id="officeView" class="card scene-wrap">
-      <svg id="scene" viewBox="0 0 752 520" xmlns="http://www.w3.org/2000/svg"></svg>
+      <svg id="scene" viewBox="0 0 800 552" xmlns="http://www.w3.org/2000/svg"></svg>
       <div id="tip" class="tip" hidden></div>
     </div>
     <div id="boardView" hidden><div class="board" id="board"></div></div>
@@ -285,20 +285,30 @@ function avatar(id, size = 32) {
 }
 
 /* ================= Oficina isométrica ================= */
-const TW = 56, TH = 28, OX = 352, OY = 138, W = 14, D = 12, WALL = 110;
+const TW = 48, TH = 24, W = 18, D = 14, WALL = 104, OX = D * TW / 2 + 16, OY = WALL + 34;
 const iso = (x, y, z = 0) => [(x - y) * TW / 2 + OX, (x + y) * TH / 2 + OY - z];
 const pts = a => a.map(p => p.map(n => n.toFixed(1)).join(",")).join(" ");
 const poly = (a, fill, extra = "") => `<polygon points="${pts(a)}" fill="${fill}" ${extra}/>`;
+const rect = (x0, y0, x1, y1, fill, extra = "") => poly([iso(x0, y0), iso(x1, y0), iso(x1, y1), iso(x0, y1)], fill, extra);
 function box(x, y, z, w, d, h, top, left, right) {
   return poly([iso(x, y, z + h), iso(x + w, y, z + h), iso(x + w, y + d, z + h), iso(x, y + d, z + h)], top)
        + poly([iso(x, y + d, z), iso(x + w, y + d, z), iso(x + w, y + d, z + h), iso(x, y + d, z + h)], left)
        + poly([iso(x + w, y, z), iso(x + w, y + d, z), iso(x + w, y + d, z + h), iso(x + w, y, z + h)], right);
 }
-const LAYOUT = { jefe:[1.0,1.0], contenido:[6.5,1.2], portafolio:[11.0,2.4], prospeccion:[1.2,6.0],
-                 propuestas:[6.5,5.2], mentor:[11.5,6.6], admin:[1.2,10.0] };
+// Escritorios: Sofía junto a la oficina de Aldair; el resto en el open space
+const LAYOUT = { jefe:[5.8,1.0], contenido:[5.8,5.3], portafolio:[9.0,5.3], prospeccion:[12.2,5.3],
+                 propuestas:[7.4,8.6], mentor:[10.6,8.6], admin:[13.8,8.6] };
 const seat = id => { const [x, y] = LAYOUT[id]; return [x + 0.8, y + 1.25]; };
 const CHAIR = ["#4a4a52", "#3a3a40", "#2e2e33"];
+const WOOD = ["#c89b6d", "#a77b50", "#8f6741"];
+const BOSS = { hair:"#1c1410", long:false, shirt:"#1f2d44", skin:"#d9a77f", bg:"#dfe4ea" };
+const AL = [2.45, 1.0];  // asiento de Aldair
 
+function floorText(x, y, text, size = 18) {
+  const [px, py] = iso(x, y);
+  return `<text transform="matrix(0.5 0.25 -0.5 0.25 ${px.toFixed(1)} ${py.toFixed(1)})" font-size="${size}" font-weight="800"
+    letter-spacing="3" fill="rgba(110,75,45,.38)">${text}</text>`;
+}
 function seatedPerson(L) {  // de espaldas, sentado
   return `<g class="person">
     <rect x="-10" y="-27" width="20" height="27" rx="8" fill="${L.shirt}"/>
@@ -307,6 +317,16 @@ function seatedPerson(L) {  // de espaldas, sentado
     <circle cx="0" cy="-38" r="10" fill="${L.skin}"/>
     <circle cx="0" cy="-40" r="10.5" fill="${L.hair}"/>
     ${L.long ? `<rect x="-11" y="-44" width="22" height="22" rx="7" fill="${L.hair}"/>` : ""}</g>`;
+}
+function seatedFront(L) {  // de frente, sentado (Aldair)
+  return `<g class="person">
+    <rect x="-11" y="-28" width="22" height="28" rx="8" fill="${L.shirt}"/>
+    <path d="M-4 -28 L0 -21 L4 -28 Z" fill="#fff"/>
+    <rect x="-16" y="-25" width="6" height="16" rx="3" fill="${L.shirt}"/><rect x="10" y="-25" width="6" height="16" rx="3" fill="${L.shirt}"/>
+    <g transform="translate(0 11)">${faceSVG(L)}
+      <rect x="-7.5" y="-49.5" width="6" height="4.6" rx="1.6" fill="none" stroke="#2b2118" stroke-width="1"/>
+      <rect x="1.5" y="-49.5" width="6" height="4.6" rx="1.6" fill="none" stroke="#2b2118" stroke-width="1"/>
+      <line x1="-1.5" y1="-47.5" x2="1.5" y2="-47.5" stroke="#2b2118" stroke-width="1"/></g></g>`;
 }
 function walkerSVG(id) {
   const L = look(id);
@@ -329,7 +349,7 @@ function station(a) {
   const code = [34, 30, 26].map((z, i) => { const a1 = iso(x + 0.56, y + 0.16, z), a2 = iso(x + 0.56 + [0.38, 0.25, 0.32][i], y + 0.16, z);
     return `<line class="code" x1="${a1[0]}" y1="${a1[1]}" x2="${a2[0]}" y2="${a2[1]}" stroke="${["#2f6f8f", "#7a1f3d", "#3f7d4f"][i]}" stroke-width="1.6"/>`; }).join("");
   return `<g class="station" id="st-${a.id}" data-id="${a.id}">
-    ${box(x, y, 0, 1.6, 0.8, 18, "#c89b6d", "#a77b50", "#8f6741")}
+    ${box(x, y, 0, 1.6, 0.8, 18, ...WOOD)}
     ${box(x + 0.45, y + 0.08, 18, 0.7, 0.08, 22, "#2b2b33", "#2b2b33", "#1d1d22")}
     ${poly(scr, "#5b6b7a", 'class="screen"')}${code}
     ${box(x + 0.55, y + 0.45, 18, 0.5, 0.18, 1.5, "#e8e4dc", "#cfc9bf", "#bdb6aa")}
@@ -338,59 +358,158 @@ function station(a) {
     <g transform="translate(${px.toFixed(1)} ${py.toFixed(1)})">${seatedPerson(L)}</g>
     ${box(cx - 0.3, cy + 0.25, 10, 0.6, 0.08, 16, ...CHAIR)}</g>`;
 }
-function overlay(a) {
-  const [px, py] = iso(...seat(a.id), 10), nameW = a.nombre.length * 7 + 16;
-  return `<g class="station" data-id="${a.id}" id="ov-${a.id}" transform="translate(${px.toFixed(1)} ${py.toFixed(1)})">
-    <g class="tag" transform="translate(0 30)">
+function tagAndBubble(id, name, [px, py]) {
+  const nameW = [...name].length * 6.8 + 18, at = `transform="translate(${px.toFixed(1)} ${py.toFixed(1)})"`;
+  return [`<g class="station" data-id="${id}" id="ov-${id}" ${at}>
+      <g id="bub-${id}" transform="translate(0 -60)"></g><g id="say-${id}" transform="translate(0 -88)"></g></g>`,
+    `<g class="station" data-id="${id}" id="tg-${id}" ${at}><g class="tag" transform="translate(0 30)">
       <rect x="${-nameW / 2}" y="-9" width="${nameW}" height="18" rx="9" fill="#fff" stroke="#e0d7c9"/>
-      <text text-anchor="middle" y="4" font-size="11" font-weight="600" fill="#1f1d1a">${esc(a.nombre)}</text></g>
-    <g id="bub-${a.id}" transform="translate(0 -60)"></g>
-    <g id="say-${a.id}" transform="translate(0 -88)"></g></g>`;
+      <text text-anchor="middle" y="4" font-size="11" font-weight="600" fill="#1f1d1a">${esc(name)}</text></g></g>`];
 }
-function plant(x, y) {
-  const [px, py] = iso(x + 0.25, y + 0.25, 20);
-  return box(x, y, 0, 0.5, 0.5, 20, "#e9e2d6", "#d3c9b8", "#bfb4a1")
-    + `<g transform="translate(${px} ${py})"><circle cx="-7" cy="-10" r="10" fill="#4f8a5b"/>
+const overlay = a => tagAndBubble(a.id, a.nombre, iso(...seat(a.id), 10));
+function plant(x, y, big = false) {
+  const h = big ? 26 : 20, [px, py] = iso(x + 0.25, y + 0.25, h), k = big ? 1.35 : 1;
+  return box(x, y, 0, 0.5, 0.5, h, "#e9e2d6", "#d3c9b8", "#bfb4a1")
+    + `<g transform="translate(${px} ${py}) scale(${k})"><circle cx="-7" cy="-10" r="10" fill="#4f8a5b"/>
        <circle cx="7" cy="-12" r="11" fill="#5c9c68"/><circle cx="0" cy="-22" r="11" fill="#6aac74"/></g>`;
 }
+function glass(x0, y0, x1, y1, h = 56) {
+  return poly([iso(x0, y0), iso(x1, y1), iso(x1, y1, h), iso(x0, y0, h)], "rgba(190,220,235,.32)", 'stroke="#fff" stroke-width="1.5"');
+}
+function books(x, y0, y1) {  // libros en la cara visible de un estante pegado a la pared izquierda
+  let s = "", colors = ["#7a1f3d", "#2f6f8f", "#b7791f", "#3f7d4f", "#6b4fa0", "#c76b3e"], i = 0;
+  for (const z of [6, 20, 34]) for (let y = y0; y < y1 - 0.15; y += 0.22) {
+    const h = 9 + ((i * 7) % 4);
+    s += poly([iso(x, y, z), iso(x, y + 0.16, z), iso(x, y + 0.16, z + h), iso(x, y, z + h)], colors[i++ % colors.length]);
+  }
+  return s;
+}
+
+/* ---------- Zonas ---------- */
+function aldairOffice() {
+  const [px, py] = iso(...AL, 10);
+  return `<g data-id="aldair" id="st-aldair">
+    ${box(2.1, 0.42, 10, 0.7, 0.1, 26, ...CHAIR)}${box(2.1, 0.62, 0, 0.7, 0.6, 10, ...CHAIR)}
+    <g transform="translate(${px.toFixed(1)} ${py.toFixed(1)})">${seatedFront(BOSS)}</g>
+    ${box(1.1, 1.6, 0, 2.8, 1.0, 20, "#6b4a30", "#5a3d27", "#4a321f")}
+    ${box(2.95, 1.66, 20, 0.7, 0.08, 22, "#2b2b33", "#1d1d22", "#1d1d22")}
+    ${box(1.9, 1.75, 20, 0.6, 0.35, 1.5, "#d8d4cc", "#bdb6aa", "#a9a296")}
+    ${box(1.35, 2.45, 20, 0.75, 0.1, 6, "#d4af37", "#b8952b", "#9c7e22")}
+    ${box(1.3, 1.75, 20, 0.15, 0.15, 7, "#fff", "#ddd", "#ccc")}</g>`;
+}
+function meetingRoom() {
+  let s = "";
+  for (const x of [12.6, 13.8, 15.0]) s += box(x, 0.8, 0, 0.55, 0.45, 9, ...CHAIR) + box(x, 0.72, 9, 0.55, 0.08, 15, ...CHAIR);
+  s += box(16.5, 1.9, 0, 0.45, 0.55, 9, ...CHAIR) + box(16.95, 1.9, 9, 0.08, 0.55, 15, ...CHAIR);
+  s += box(12.2, 1.35, 0, 4.0, 1.5, 15, "#f3eee6", "#d8cfc0", "#c7bca9");
+  s += box(13.0, 1.7, 15, 0.55, 0.38, 1.5, "#b8bcc4", "#9aa0a8", "#8a9098") + box(14.9, 2.2, 15, 0.4, 0.3, 1.2, "#fff", "#ddd", "#ccc");
+  for (const x of [12.6, 13.8, 15.0]) s += box(x, 3.0, 0, 0.55, 0.45, 9, ...CHAIR) + box(x, 3.45, 9, 0.55, 0.08, 15, ...CHAIR);
+  return s;
+}
+const sofa = () => box(0.25, 6.9, 0, 1.0, 3.0, 10, "#7a1f3d", "#651933", "#521429")
+  + box(0.25, 6.9, 10, 0.3, 3.0, 16, "#8a2647", "#651933", "#521429")
+  + box(0.25, 6.9, 10, 1.0, 0.28, 8, "#8a2647", "#651933", "#521429") + box(0.25, 9.62, 10, 1.0, 0.28, 8, "#8a2647", "#651933", "#521429")
+  + box(0.6, 7.5, 10, 0.5, 0.6, 5, "#e9c9d4", "#d3aab8", "#c295a5") + box(0.6, 8.9, 10, 0.5, 0.6, 5, "#d9e8f2", "#b9cfde", "#a5bfd1");
+const armchair = () => box(3.7, 7.9, 0, 0.9, 0.9, 10, "#2f6f8f", "#24566f", "#1d475c") + box(4.35, 7.9, 10, 0.25, 0.9, 13, "#367d9f", "#24566f", "#1d475c");
+const loungeTable = () => box(2.1, 7.7, 0, 1.0, 1.4, 8, ...WOOD) + box(2.4, 8.2, 8, 0.18, 0.18, 6, "#fff", "#ddd", "#ccc")
+  + box(2.7, 8.5, 8, 0.3, 0.4, 1.5, "#e9c9d4", "#d3aab8", "#c295a5");
+function beanbag(x, y, c) { const [px, py] = iso(x, y); return `<ellipse cx="${px}" cy="${py - 6}" rx="22" ry="12" fill="${c}"/><ellipse cx="${px - 2}" cy="${py - 11}" rx="14" ry="7" fill="rgba(255,255,255,.18)"/>`; }
+function lamp(x, y) { const [bx, by] = iso(x, y), [tx, ty] = iso(x, y, 52);
+  return `<ellipse cx="${bx}" cy="${by}" rx="7" ry="3.5" fill="#3a3a40"/><line x1="${bx}" y1="${by}" x2="${tx}" y2="${ty}" stroke="#3a3a40" stroke-width="2.5"/>
+    <path d="M${tx - 11} ${ty + 6} L${tx - 6} ${ty - 8} L${tx + 6} ${ty - 8} L${tx + 11} ${ty + 6} Z" fill="#f6e1b3"/>
+    <circle class="glow" cx="${tx}" cy="${ty + 6}" r="22" fill="rgba(255,214,140,.0)"/>`; }
+function pingPong() {
+  let s = box(7.0, 11.4, 0, 2.8, 1.4, 14, "#2f6f8f", "#24566f", "#1d475c");
+  s += `<line x1="${iso(7.0, 12.1, 14)[0]}" y1="${iso(7.0, 12.1, 14)[1]}" x2="${iso(9.8, 12.1, 14)[0]}" y2="${iso(9.8, 12.1, 14)[1]}" stroke="#fff" stroke-width="1"/>`;
+  s += poly([iso(8.4, 11.4, 14), iso(8.4, 12.8, 14), iso(8.4, 12.8, 21), iso(8.4, 11.4, 21)], "rgba(255,255,255,.75)");
+  const [bx, by] = iso(9.0, 11.8, 24); s += `<circle cx="${bx}" cy="${by}" r="2.5" fill="#f7a23b"/>`;
+  return s;
+}
+function cafe() {
+  let s = box(17.2, 10.6, 0, 0.7, 3.1, 22, "#fff", "#e5ded2", "#d2c9ba");
+  s += box(17.35, 11.0, 22, 0.45, 0.5, 18, "#2b2b33", "#1d1d22", "#3a3a44");
+  const [lx, ly] = iso(17.35, 11.25, 34); s += `<circle cx="${lx}" cy="${ly}" r="2" fill="#4cd964"/>`;
+  s += box(17.4, 11.75, 22, 0.16, 0.16, 6, "#fff", "#ddd", "#ccc") + box(17.4, 12.05, 22, 0.16, 0.16, 6, "#7a1f3d", "#5e1830", "#4a1226");
+  s += box(17.3, 12.6, 22, 0.5, 0.7, 4, "#f3d9a6", "#ddbf86", "#c9a86c");  // bandeja de pan
+  return s;
+}
+const fridge = () => box(17.1, 9.4, 0, 0.85, 0.9, 46, "#e9eef2", "#cfd6dc", "#b9c1c8") + box(17.12, 10.3, 20, 0.05, 0.02, 14, "#9aa3ab", "#9aa3ab", "#9aa3ab");
+const highTable = () => box(14.2, 12.4, 0, 0.35, 0.35, 10, "#5a5a62", "#4a4a52", "#3a3a40") + box(14.6, 12.4, 0, 0.35, 0.35, 10, "#5a5a62", "#4a4a52", "#3a3a40")
+  + box(13.95, 11.7, 0, 1.2, 0.6, 22, "#c89b6d", "#a77b50", "#8f6741")
+  + box(14.2, 11.85, 22, 0.15, 0.15, 6, "#fff", "#ddd", "#ccc");
 
 function buildScene() {
   if ($("#scene").dataset.built) return;
   let s = `<style>text{font-family:system-ui,-apple-system,'Segoe UI',sans-serif}</style>`;
-  s += poly([iso(0, 0), iso(W, 0), iso(W, D), iso(0, D)], "#e3cfae");
+  // piso
+  s += rect(0, 0, W, D, "#e3cfae");
   for (let i = 1; i < W; i++) s += `<line x1="${iso(i,0)[0]}" y1="${iso(i,0)[1]}" x2="${iso(i,D)[0]}" y2="${iso(i,D)[1]}" stroke="#d6bf9a"/>`;
+  s += rect(0, 0, 5, 4.5, "#d9cbb8") + rect(10, 0, W, 4.5, "#e8e1d6") + rect(13.6, 10.4, W, D, "#efe8de");
+  for (let x = 13.6; x < W; x += 0.8) for (let y = 10.4; y < D; y += 0.8) if ((Math.round((x - 13.6) / 0.8) + Math.round((y - 10.4) / 0.8)) % 2) s += rect(x, y, Math.min(x + 0.8, W), Math.min(y + 0.8, D), "#e4dbcc");
+  s += rect(1.4, 6.6, 4.9, 10.2, "#e8d6c8") + rect(1.7, 6.9, 4.6, 9.9, "#ecdccf");
+  s += rect(5.4, 4.9, 15.7, 10.3, "#d9c29d");
+  // paredes
   s += poly([iso(0, 0), iso(W, 0), iso(W, 0, WALL), iso(0, 0, WALL)], "#efe8dc");
   s += poly([iso(0, 0), iso(0, D), iso(0, D, WALL), iso(0, 0, WALL)], "#f7f2ea");
-  s += poly([iso(W, 0), iso(W, 0, WALL), iso(W, 0, WALL + 6), iso(0, 0, WALL + 6), iso(0, 0, WALL)], "#ddd2c0");
+  s += poly([iso(W, 0), iso(W, 0, WALL), iso(W, 0, WALL + 6), iso(0, 0, WALL + 6), iso(0, D, WALL + 6), iso(0, D, WALL), iso(0, 0, WALL)], "#ddd2c0");
   s += `<g transform="matrix(1 0.5 0 1 ${OX} ${OY})">
-        <rect class="win" x="40" y="-95" width="130" height="55" fill="#d9e8f2" stroke="#fff" stroke-width="4"/>
-        <line x1="105" y1="-95" x2="105" y2="-40" stroke="#fff" stroke-width="3"/>
-        <rect x="222" y="-100" width="142" height="64" rx="3" fill="#3a1424"/>
-        <text x="234" y="-82" font-size="9" fill="#e9c9d4" letter-spacing="1">PANEL DEL DÍA</text>
-        <text x="232" y="-56" font-size="20" font-weight="700" fill="#fff" id="tv-ok">0</text>
-        <text x="232" y="-44" font-size="8" fill="#e9c9d4">por aprobar</text>
-        <text x="292" y="-56" font-size="20" font-weight="700" fill="#fff" id="tv-work">0</text>
-        <text x="292" y="-44" font-size="8" fill="#e9c9d4">en curso</text>
-        <text x="336" y="-56" font-size="20" font-weight="700" fill="#fff" id="tv-done">0</text>
-        <text x="336" y="-44" font-size="8" fill="#e9c9d4">listas</text></g>`;
-  s += `<g transform="matrix(-1 0.5 0 1 ${OX} ${OY})"><rect class="win" x="140" y="-92" width="120" height="52" fill="#d9e8f2" stroke="#fff" stroke-width="4"/>
-        <line x1="200" y1="-92" x2="200" y2="-40" stroke="#fff" stroke-width="3"/></g>`;
-  s += poly([iso(5.6, 3.2), iso(13.6, 3.2), iso(13.6, 9.8), iso(5.6, 9.8)], "#d9c29d");
+    <rect class="win" x="22" y="-90" width="76" height="50" fill="#d9e8f2" stroke="#fff" stroke-width="4"/><line x1="60" y1="-90" x2="60" y2="-40" stroke="#fff" stroke-width="3"/>
+    <rect x="142" y="-98" width="106" height="58" rx="3" fill="#3a1424"/>
+    <text x="150" y="-84" font-size="7.5" fill="#e9c9d4" letter-spacing="1">PANEL DEL DÍA</text>
+    <text x="150" y="-60" font-size="18" font-weight="700" fill="#fff" id="tv-ok">0</text><text x="150" y="-49" font-size="6.5" fill="#e9c9d4">por aprobar</text>
+    <text x="192" y="-60" font-size="18" font-weight="700" fill="#fff" id="tv-work">0</text><text x="192" y="-49" font-size="6.5" fill="#e9c9d4">en curso</text>
+    <text x="228" y="-60" font-size="18" font-weight="700" fill="#fff" id="tv-done">0</text><text x="228" y="-49" font-size="6.5" fill="#e9c9d4">listas</text>
+    <rect x="304" y="-92" width="74" height="44" rx="2" fill="#1d1d22"/>
+    <polyline points="312,-58 326,-66 338,-62 352,-76 368,-80" fill="none" stroke="#4cd964" stroke-width="2"/>
+    <rect x="312" y="-86" width="30" height="4" fill="#5b6b7a"/>
+    <rect class="win" x="390" y="-90" width="34" height="50" fill="#d9e8f2" stroke="#fff" stroke-width="4"/></g>`;
+  s += `<g transform="matrix(-1 0.5 0 1 ${OX} ${OY})">
+    <rect class="win" x="24" y="-90" width="70" height="50" fill="#d9e8f2" stroke="#fff" stroke-width="4"/><line x1="59" y1="-90" x2="59" y2="-40" stroke="#fff" stroke-width="3"/>
+    <rect class="win" x="160" y="-90" width="96" height="50" fill="#d9e8f2" stroke="#fff" stroke-width="4"/><line x1="208" y1="-90" x2="208" y2="-40" stroke="#fff" stroke-width="3"/>
+    <rect x="300" y="-84" width="60" height="40" fill="#fff" stroke="#e0d7c9"/><rect x="306" y="-78" width="14" height="10" fill="#f6dbe4"/>
+    <rect x="324" y="-78" width="14" height="10" fill="#d8ebf3"/><rect x="342" y="-78" width="12" height="10" fill="#dcefdf"/>
+    <rect x="306" y="-63" width="30" height="10" fill="#f6e9cf"/></g>`;
+  // rótulos en el piso
+  s += floorText(0.35, 4.15, "OFICINA DE ALDAIR", 17) + floorText(10.5, 4.15, "SALA DE JUNTAS", 17)
+     + floorText(0.4, 6.35, "SALA DE DESCANSO", 15) + floorText(14.1, 10.95, "CAFÉ", 22)
+     + floorText(6.9, 11.15, "ZONA DE JUEGOS", 13);
 
-  const items = [];
-  agents.filter(a => LAYOUT[a.id]).forEach(a => items.push({ d: LAYOUT[a.id][0] + LAYOUT[a.id][1], svg: station(a) }));
-  items.push({ d: 5.6, svg: poly([iso(0.2, 3.4), iso(3.6, 3.4), iso(3.6, 3.4, 52), iso(0.2, 3.4, 52)], "rgba(190,220,235,.35)", 'stroke="#fff" stroke-width="2"')
-    + poly([iso(3.6, 0.2), iso(3.6, 3.4), iso(3.6, 3.4, 52), iso(3.6, 0.2, 52)], "rgba(190,220,235,.30)", 'stroke="#fff" stroke-width="2"') });
-  items.push({ d: 19, svg: box(12.0, 10.3, 0, 1.1, 1.1, 16, "#fff", "#e5ded2", "#d2c9ba")
-    + box(12.3, 10.6, 16, 0.2, 0.2, 7, "#7a1f3d", "#5e1830", "#4a1226")
-    + box(12.7, 10.7, 16, 0.2, 0.2, 6, "#fff", "#ddd", "#ccc") });
-  items.push({ d: 13.6, svg: plant(13.2, 0.4) });
-  items.push({ d: 4.4, svg: plant(4.0, 0.4) });
-  items.push({ d: 11.5, svg: plant(0.3, 11.2) });
-  items.push({ d: 15.5, svg: plant(4.6, 10.9) });
-  items.sort((p, q) => p.d - q.d).forEach(it => s += it.svg);
-  s += `<g id="walkers">${agents.filter(a => LAYOUT[a.id]).map(a => walkerSVG(a.id)).join("")}</g>`;
-  agents.filter(a => LAYOUT[a.id]).forEach(a => s += overlay(a));
+  // capa de fondo (detrás de los vidrios delanteros)
+  const back = [], front = [], agentsHere = agents.filter(a => LAYOUT[a.id]);
+  back.push({ d: 1, svg: box(0.05, 0.5, 0, 0.45, 1.9, 48, "#a77b50", "#8f6741", "#b98a5a") + books(0.5, 0.55, 2.35) });
+  back.push({ d: 3, svg: aldairOffice() });
+  back.push({ d: 4.6, svg: plant(4.2, 0.4, true) });
+  back.push({ d: 5.2, svg: glass(5, 0, 5, 4.5) });
+  agentsHere.filter(a => LAYOUT[a.id][1] < 4.5).forEach(a => back.push({ d: LAYOUT[a.id][0] + LAYOUT[a.id][1], svg: station(a) }));
+  back.push({ d: 9.9, svg: plant(9.3, 0.4) });
+  back.push({ d: 10.5, svg: glass(10, 0, 10, 4.5) });
+  back.push({ d: 14, svg: meetingRoom() });
+  back.push({ d: 17.5, svg: plant(17.3, 0.3, true) });
+  // vidrios delanteros con puertas
+  const glassFront = glass(0, 4.5, 3.6, 4.5) + glass(4.4, 4.5, 5, 4.5) + glass(10, 4.5, 10.6, 4.5) + glass(11.4, 4.5, W, 4.5);
+  // capa delantera
+  agentsHere.filter(a => LAYOUT[a.id][1] >= 4.5).forEach(a => front.push({ d: LAYOUT[a.id][0] + LAYOUT[a.id][1], svg: station(a) }));
+  front.push({ d: 8.4, svg: sofa() });
+  front.push({ d: 10.5, svg: loungeTable() });
+  front.push({ d: 12.2, svg: armchair() });
+  front.push({ d: 11.2, svg: lamp(0.7, 10.6) });
+  front.push({ d: 12.3, svg: box(0.05, 11.0, 0, 0.45, 2.3, 48, "#a77b50", "#8f6741", "#b98a5a") + books(0.5, 11.05, 13.25) });
+  front.push({ d: 13.8, svg: beanbag(2.3, 11.6, "#b7791f") });
+  front.push({ d: 15.8, svg: beanbag(3.6, 12.5, "#3f7d4f") });
+  front.push({ d: 13.6, svg: plant(0.3, 13.2, true) });
+  front.push({ d: 20.5, svg: pingPong() });
+  front.push({ d: 21.8, svg: plant(16.6, 5.2) });
+  front.push({ d: 26.5, svg: fridge() });
+  front.push({ d: 26.4, svg: highTable() });
+  front.push({ d: 29.4, svg: cafe() });
+  front.push({ d: 17.9, svg: plant(4.9, 13.2) });
+  front.push({ d: 30.5, svg: plant(17.4, 13.4, true) });
+  back.sort((p, q) => p.d - q.d).forEach(it => s += it.svg);
+  s += glassFront;
+  front.sort((p, q) => p.d - q.d).forEach(it => s += it.svg);
+  s += `<g id="walkers">${agentsHere.map(a => walkerSVG(a.id)).join("")}</g>`;
+  const layers = agentsHere.map(overlay).concat([tagAndBubble("aldair", "Aldair · Director", iso(...AL, 10))]);
+  s += layers.map(l => l[0]).join("") + layers.map(l => l[1]).join("");
   $("#scene").innerHTML = s;
   $("#scene").dataset.built = "1";
 
@@ -399,7 +518,7 @@ function buildScene() {
     const g = e.target.closest("[data-id]");
     document.querySelectorAll("#scene .hot").forEach(h => h.classList.remove("hot"));
     if (!g) { $("#tip").hidden = true; return; }
-    document.getElementById("ov-" + g.dataset.id)?.classList.add("hot");
+    document.getElementById("tg-" + g.dataset.id)?.classList.add("hot");
     showTip(g.dataset.id, e);
   });
   $("#scene").addEventListener("mouseleave", () => { $("#tip").hidden = true; document.querySelectorAll("#scene .hot").forEach(h => h.classList.remove("hot")); });
@@ -410,11 +529,11 @@ function svgBubble(kind, label, n) {
   if (kind === "work") return `<g class="bubble"><rect x="-54" y="-22" width="108" height="22" rx="11" fill="#fdf3e1" stroke="#e7c88a"/>
       <polygon points="-5,0 5,0 0,7" fill="#fdf3e1"/><text x="-44" y="-7" font-size="11" font-weight="600" fill="#8a5a12">escribiendo</text>
       <circle class="dot" cx="32" cy="-11" r="2.2" fill="#8a5a12"/><circle class="dot d2" cx="38" cy="-11" r="2.2" fill="#8a5a12"/><circle class="dot d3" cx="44" cy="-11" r="2.2" fill="#8a5a12"/></g>`;
-  const w = label.length * 6.2 + (n ? 34 : 20), c = kind === "ok" ? ["#7a1f3d", "#fff"] : ["#222", "#fff"];
+  const w = [...label].length * 6.4 + (n ? 34 : 20), c = kind === "ok" ? ["#7a1f3d", "#fff"] : kind === "boss" ? ["#1f2d44", "#fff"] : ["#222", "#fff"];
   return `<g class="bubble"><rect x="${-w / 2}" y="-22" width="${w}" height="22" rx="11" fill="${c[0]}"/>
     <polygon points="-5,0 5,0 0,7" fill="${c[0]}"/>
     <text x="${n ? -w / 2 + 10 : 0}" y="-7" font-size="11" font-weight="600" fill="${c[1]}" ${n ? "" : 'text-anchor="middle"'}>${label}</text>
-    ${n ? `<circle cx="${w / 2 - 12}" cy="-11" r="8" fill="#fff"/><text x="${w / 2 - 12}" y="-7.5" font-size="10" font-weight="700" fill="#7a1f3d" text-anchor="middle">${n}</text>` : ""}</g>`;
+    ${n ? `<circle cx="${w / 2 - 12}" cy="-11" r="8" fill="#fff"/><text x="${w / 2 - 12}" y="-7.5" font-size="10" font-weight="700" fill="${c[0]}" text-anchor="middle">${n}</text>` : ""}</g>`;
 }
 const sayTimers = {};
 function say(id, text, ms = 2200) {
@@ -425,6 +544,7 @@ function say(id, text, ms = 2200) {
     <polygon points="-5,-1 5,-1 0,6" fill="#fff"/><text text-anchor="middle" y="-7.5" font-size="12.5" font-weight="600" fill="#1f1d1a">${esc(text)}</text></g>`;
   clearTimeout(sayTimers[id]); sayTimers[id] = setTimeout(() => g.innerHTML = "", ms);
 }
+function setBubble(id, html) { const b = document.getElementById("bub-" + id); if (b && b.dataset.k !== html) { b.innerHTML = html; b.dataset.k = html; } }
 
 function updateOffice() {
   buildScene();
@@ -432,14 +552,15 @@ function updateOffice() {
   agents.forEach(a => {
     const c = a.counts, n = c.necesita_ok || 0, busy = (c.trabajando || 0) + (c.pendiente || 0);
     ok += n; work += busy; done += c.aprobado || 0;
-    const st = document.getElementById("st-" + a.id), ov = document.getElementById("ov-" + a.id), b = document.getElementById("bub-" + a.id);
+    const st = document.getElementById("st-" + a.id), ov = document.getElementById("ov-" + a.id);
     if (!st) return;
     st.classList.toggle("working", busy > 0);
     ov.classList.toggle("waiting", n > 0);
-    const html = n ? svgBubble("ok", "⚠ Necesita tu OK", n) : busy ? svgBubble("work") : c.error ? svgBubble("err", "⚠ error") : "";
-    if (b.dataset.k !== html) { b.innerHTML = html; b.dataset.k = html; }
+    setBubble(a.id, n ? svgBubble("ok", "⚠ Necesita tu OK", n) : busy ? svgBubble("work") : c.error ? svgBubble("err", "⚠ error") : "");
     if ((busy || n) && WALK[a.id]) callBack(a.id);
   });
+  setBubble("aldair", ok ? svgBubble("boss", "📥 Por revisar", ok) : "");
+  document.getElementById("ov-aldair")?.classList.toggle("waiting", ok > 0);
   $("#tv-ok").textContent = ok; $("#tv-work").textContent = work; $("#tv-done").textContent = done;
 }
 
@@ -447,27 +568,42 @@ function applyDaylight() {
   const h = new Date().getHours(), night = h >= 19 || h < 6;
   const color = night ? "#2d3654" : h >= 17 ? "#f6cf9f" : "#d9e8f2";
   document.querySelectorAll("#scene .win").forEach(e => e.setAttribute("fill", color));
+  document.querySelectorAll("#scene .glow").forEach(e => e.setAttribute("fill", night || h >= 17 ? "rgba(255,214,140,.35)" : "rgba(255,214,140,0)"));
   $("#officeView").classList.toggle("night", night);
   $("#clock").textContent = (night ? "🌙 " : h >= 17 ? "🌇 " : "☀️ ") + new Date().toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" });
 }
 
-/* ---------- Paseos: los agentes libres se levantan ---------- */
+/* ---------- Paseos: los agentes libres van al café, a descansar o a jugar ---------- */
 const WALK = {};
-const SPOTS = [{ p:[11.6,10.9], via:11.0, say:"☕" }, { p:[5.2,1.0], via:5.2, say:"🌤️" },
-               { p:[4.3,10.3], via:4.3, say:"🌿" }, { p:[10.2,4.6], via:10.2, say:"💡" }];
-const aisle = id => { const y = LAYOUT[id][1]; return y < 4 ? 4.6 : y < 8 ? 8.7 : 11.75; };
+const MAIN = 10.45;  // pasillo principal
+const SPOTS = [
+  { p:[16.6,11.3], say:"☕" }, { p:[16.6,12.7], say:"🥐" }, { p:[15.4,12.3], say:"💬" },
+  { p:[1.8,8.4], say:"😌" }, { p:[2.9,11.9], say:"🎧" }, { p:[1.2,12.2], say:"📖" },
+  { p:[6.4,12.1], say:"🏓" }, { p:[10.4,12.1], say:"🏓" },
+];
+function rowAisle(id) { const y = LAYOUT[id][1]; return y < 4.5 ? 4.95 : y < 7 ? 7.75 : MAIN; }
+function route(id, spot) {
+  const [sx, sy] = seat(id), ra = rowAisle(id), path = [[sx, Math.min(sy + 0.8, MAIN)], [sx, ra]];
+  if (ra !== MAIN) { const vx = sx < 9.8 ? 5.3 : 16.0; path.push([vx, ra], [vx, MAIN]); }
+  path.push([spot.p[0], MAIN], spot.p);
+  return path;
+}
 function startWalk(id) {
-  const s = SPOTS[Math.floor(Math.random() * SPOTS.length)], [sx, sy] = seat(id), ay = aisle(id);
-  const ex = [sx, Math.min(sy + 0.8, 11.8)];
-  WALK[id] = { state:"out", pos:[sx, sy], speed:1.5, say:s.say,
-    path:[ex, [sx, ay], [s.via, ay], [s.via, s.p[1]], s.p],
-    back:[[s.via, s.p[1]], [s.via, ay], [sx, ay], ex, [sx, sy]] };
+  const busySpots = Object.values(WALK).map(w => w.spot);
+  const free = SPOTS.filter(s => !busySpots.includes(s));
+  const s = free[Math.floor(Math.random() * free.length)];
+  if (!s) return;
+  const path = route(id, s);
+  WALK[id] = { state:"out", pos:seat(id), speed:1.6, say:s.say, spot:s, full:path, path:path.slice(),
+               back:[...path].reverse().slice(1).concat([seat(id)]) };
   document.getElementById("st-" + id).classList.add("away");
   document.getElementById("wk-" + id).style.display = "";
 }
 function callBack(id) {
   const w = WALK[id]; if (!w || w.state === "back") return;
-  w.state = "back"; w.speed = 3.2; w.path = w.back.slice();
+  const P = w.full, k = P.length - w.path.length;  // puntos ya recorridos
+  w.path = (w.state === "stay" ? P.slice(0, k - 1) : P.slice(0, k)).reverse().concat([seat(id)]);
+  w.state = "back"; w.speed = 3.4;
   say(id, "¡Voy!", 1400);
 }
 function sitDown(id) {
@@ -482,9 +618,9 @@ function tick(t) {
     const w = WALK[id], el = document.getElementById("wk-" + id);
     if (w.state === "stay") { el.classList.remove("moving", "back"); if (t > w.until) { w.state = "back"; w.path = w.back.slice(); } continue; }
     const tg = w.path[0];
-    if (!tg) { if (w.state === "out") { w.state = "stay"; w.until = t + 3500 + Math.random() * 3500; say(id, w.say, 2600); } else sitDown(id); continue; }
+    if (!tg) { if (w.state === "out") { w.state = "stay"; w.until = t + 4000 + Math.random() * 4000; say(id, w.say, 2800); } else sitDown(id); continue; }
     const dx = tg[0] - w.pos[0], dy = tg[1] - w.pos[1], dist = Math.hypot(dx, dy), stp = w.speed * dt;
-    if (dist <= stp) { w.pos = [tg[0], tg[1]]; w.path.shift(); } else { w.pos[0] += dx / dist * stp; w.pos[1] += dy / dist * stp; }
+    if (dist <= stp) { w.pos = [tg[0], tg[1]]; w.path.shift(); } else { w.pos = [w.pos[0] + dx / dist * stp, w.pos[1] + dy / dist * stp]; }
     const [px, py] = iso(w.pos[0], w.pos[1]);
     el.setAttribute("transform", `translate(${px.toFixed(1)} ${py.toFixed(1)})`);
     el.classList.add("moving"); el.classList.toggle("back", dx + dy < 0);
@@ -493,14 +629,23 @@ function tick(t) {
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
-setInterval(() => {  // de vez en cuando, un agente libre sale a dar una vuelta
-  if (document.hidden || Object.keys(WALK).length >= 2) return;
+setInterval(() => {
+  if (document.hidden || Object.keys(WALK).length >= 3) return;
   const idle = agents.filter(a => LAYOUT[a.id] && !WALK[a.id] && !(a.counts.necesita_ok || a.counts.trabajando || a.counts.pendiente));
-  if (idle.length && Math.random() < 0.35) startWalk(idle[Math.floor(Math.random() * idle.length)].id);
-}, 3000);
+  if (idle.length && Math.random() < 0.4) startWalk(idle[Math.floor(Math.random() * idle.length)].id);
+}, 2800);
 
 /* ---------- Ficha al pasar el mouse ---------- */
 function showTip(id, e) {
+  if (id === "aldair") {
+    const pend = tasks.filter(t => t.status === "necesita_ok");
+    $("#tip").innerHTML = `<div class="t-h"><span class="av" style="width:38px;height:38px;background:${BOSS.bg}"><svg viewBox="-17 -66 34 34">
+      <rect x="-13" y="-38" width="26" height="20" rx="9" fill="${BOSS.shirt}"/>${faceSVG(BOSS)}</svg></span><div><b>Aldair</b><span class="t-s">Director · tú</span></div></div>
+      <div>${pend.length ? `📥 ${pend.length} borrador${pend.length > 1 ? "es" : ""} esperando tu OK` : "✅ Todo al día"}</div>
+      ${pend.slice(0, 3).map(t => `<div class="t-task">${esc(agentOf(t.agent).nombre)}: “${esc(t.title)}”</div>`).join("")}
+      <div class="t-hint">${pend.length ? "Clic para revisar el primero" : "Tu equipo está trabajando"}</div>`;
+    return placeTip(e);
+  }
   const a = agentOf(id), c = a.counts || {}, mine = tasks.filter(t => t.agent === id);
   const waiting = mine.find(t => t.status === "necesita_ok"), doing = mine.find(t => OPEN.includes(t.status));
   const status = WALK[id] ? "☕ dando una vuelta" : c.necesita_ok ? `⚠ ${c.necesita_ok} esperando tu OK` : doing ? "✍️ trabajando" : c.error ? "⚠ con error" : "🟢 libre";
@@ -508,6 +653,9 @@ function showTip(id, e) {
   $("#tip").innerHTML = `<div class="t-h">${avatar(id, 38)}<div><b>${esc(a.nombre)}</b><span class="t-s">${esc(a.rol)}</span></div></div>
     <div>${status}</div>${t ? `<div class="t-task">“${esc(t.title)}”<div class="t-s" style="font-size:11px;margin-top:2px">${ago(t.created_at)}</div></div>` : ""}
     <div class="t-hint">${waiting ? "Clic para revisar el borrador" : "Clic para encargarle algo"}</div>`;
+  placeTip(e);
+}
+function placeTip(e) {
   const r = $("#officeView").getBoundingClientRect();
   let x = e.clientX - r.left + 16, y = e.clientY - r.top + 16;
   if (x + 260 > r.width) x -= 280; if (y + 170 > r.height) y -= 180;
@@ -517,6 +665,11 @@ function showTip(id, e) {
 
 async function clickAgent(id) {
   $("#tip").hidden = true;
+  if (id === "aldair") {
+    const first = tasks.find(t => t.status === "necesita_ok");
+    if (first) return openTask(first.id);
+    tab = "necesita_ok"; renderInbox(); return say("aldair", "Todo al día 😎");
+  }
   const waiting = tasks.find(t => t.agent === id && t.status === "necesita_ok");
   if (waiting) return openTask(waiting.id);
   setTarget(id);

@@ -1,7 +1,8 @@
 # Perfil de tu marca. Todos los agentes leen este archivo.
 # Edítalo y los agentes cambian su forma de trabajar sin tocar código.
 
-nombre: "TU MARCA"            # o tu nombre personal
+jefe: "Aldair"                # así te llaman los agentes
+nombre: "TU MARCA"            # nombre de tu marca (o tu nombre personal)
 quien_soy: >
   Desarrollador full stack en Python (backend, frontend, bases de datos y APIs),
   con experiencia en redes y automatización de procesos. Estoy empezando a
