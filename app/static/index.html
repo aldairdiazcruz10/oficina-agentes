@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi oficina de agentes</title>
+<style>
+  :root { --bg:#f6f3ee; --card:#fff; --ink:#1f1d1a; --muted:#7a746b; --line:#e6e0d6;
+          --accent:#7a1f3d; --ok:#2f7d4f; --warn:#c0392b; --work:#b7791f; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:18px 28px; border-bottom:1px solid var(--line); background:var(--card); }
+  header h1 { font-size:18px; margin:0; }
+  header .badge { background:var(--warn); color:#fff; border-radius:999px; padding:2px 10px; font-size:13px; margin-left:8px; }
+  main { display:grid; grid-template-columns: 1fr 420px; gap:24px; padding:24px 28px; max-width:1400px; margin:auto; }
+  @media (max-width: 980px) { main { grid-template-columns:1fr; } }
+  h2 { font-size:14px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 12px; }
+  .office { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:14px; margin-bottom:28px; }
+  .desk { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; cursor:pointer; position:relative; transition:transform .1s; }
+  .desk:hover { transform:translateY(-2px); }
+  .desk.sel { outline:2px solid var(--accent); }
+  .desk .emoji { font-size:28px; }
+  .desk .name { font-weight:600; margin-top:6px; }
+  .desk .rol { color:var(--muted); font-size:13px; }
+  .desk .state { margin-top:10px; font-size:12px; display:flex; gap:6px; flex-wrap:wrap; }
+  .pill { border-radius:999px; padding:2px 8px; font-size:12px; background:#eee; }
+  .pill.necesita_ok { background:#fde8e6; color:var(--warn); }
+  .pill.trabajando, .pill.pendiente { background:#fdf3e1; color:var(--work); }
+  .pill.aprobado { background:#e5f3ea; color:var(--ok); }
+  .pill.error { background:#222; color:#fff; }
+  .pill.rechazado { background:#eee; color:var(--muted); }
+  .alert { position:absolute; top:-8px; right:-8px; background:var(--warn); color:#fff; border-radius:999px; min-width:24px; height:24px; display:grid; place-items:center; font-size:12px; font-weight:700; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:20px; }
+  select, textarea, input { width:100%; font:inherit; padding:10px; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  textarea { min-height:90px; resize:vertical; }
+  button { font:inherit; border:0; border-radius:10px; padding:9px 14px; cursor:pointer; background:var(--accent); color:#fff; }
+  button.ghost { background:#efe9df; color:var(--ink); }
+  button.ok { background:var(--ok); }
+  .row { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  .tabs { display:flex; gap:6px; margin-bottom:12px; }
+  .tabs button { background:#efe9df; color:var(--ink); }
+  .tabs button.on { background:var(--ink); color:#fff; }
+  .task { border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:10px; background:var(--card); cursor:pointer; }
+  .task .top { display:flex; justify-content:space-between; gap:8px; font-size:13px; color:var(--muted); }
+  .task .title { font-weight:600; margin:4px 0; }
+  .empty { color:var(--muted); font-size:14px; padding:12px 0; }
+  dialog { width:min(820px,94vw); border:0; border-radius:16px; padding:0; }
+  dialog::backdrop { background:rgba(0,0,0,.35); }
+  .dlg { padding:20px; }
+  .dlg textarea.out { min-height:340px; font-family:ui-monospace,Menlo,monospace; font-size:13px; }
+  .muted { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏢 Mi oficina de agentes <span id="pendBadge" class="badge" hidden></span></h1>
+  <div class="row" style="margin:0">
+    <select id="jobSel" style="width:auto"></select>
+    <button class="ghost" id="jobBtn">Lanzar rutina</button>
+  </div>
+</header>
+
+<main>
+  <section>
+    <h2>Equipo</h2>
+    <div class="office" id="office"></div>
+
+    <h2>Tareas</h2>
+    <div class="tabs" id="tabs">
+      <button data-f="necesita_ok" class="on">Necesita tu OK</button>
+      <button data-f="pendiente,trabajando,error">En curso</button>
+      <button data-f="aprobado">Aprobadas</button>
+      <button data-f="">Todas</button>
+    </div>
+    <div id="tasks"></div>
+  </section>
+
+  <aside>
+    <div class="panel">
+      <h2>Asignar tarea</h2>
+      <select id="agentSel"></select>
+      <div style="height:8px"></div>
+      <textarea id="instr" placeholder="Ej: Prepárame 3 hooks para vender mi servicio de automatización a restaurantes"></textarea>
+      <div class="row"><button id="sendBtn">Enviar</button><span class="muted" id="sendMsg"></span></div>
+    </div>
+    <div class="panel">
+      <h2>Cómo funciona</h2>
+      <p class="muted">Cada agente trabaja y deja un borrador. Nada se envía ni se publica sin tu OK:
+      revisa, edita si quieres y aprueba, o pide cambios con tu feedback.</p>
+    </div>
+  </aside>
+</main>
+
+<dialog id="dlg"><div class="dlg">
+  <div class="muted" id="dMeta"></div>
+  <h3 id="dTitle" style="margin:6px 0 12px"></h3>
+  <details><summary class="muted">Instrucciones</summary><p id="dInstr" style="white-space:pre-wrap"></p></details>
+  <p id="dErr" style="color:var(--warn);white-space:pre-wrap"></p>
+  <textarea class="out" id="dOut"></textarea>
+  <div id="dActions">
+    <div class="row">
+      <button class="ok" id="aBtn">✓ Aprobar</button>
+      <button class="ghost" id="rjBtn">Rechazar</button>
+      <button class="ghost" id="cpBtn">Copiar</button>
+      <button class="ghost" id="clBtn" style="margin-left:auto">Cerrar</button>
+    </div>
+    <div class="row">
+      <input id="fb" placeholder="Feedback para corregir (ej: más corto, tono más cercano)">
+      <button id="rvBtn">Pedir cambios</button>
+    </div>
+  </div>
+</div></dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const STATES = { necesita_ok:"necesita tu OK", pendiente:"en cola", trabajando:"trabajando…", aprobado:"aprobada", rechazado:"rechazada", error:"error" };
+let agents = [], filter = "necesita_ok", selAgent = null, current = null;
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+  return r.json();
+}
+const esc = s => (s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+const agentOf = id => agents.find(a => a.id === id) || { nombre:id, emoji:"🤖", rol:"" };
+
+async function loadAgents() {
+  agents = await api("/api/agents");
+  let totalOk = 0;
+  $("#office").innerHTML = agents.map(a => {
+    const c = a.counts, ok = c.necesita_ok || 0; totalOk += ok;
+    const busy = (c.trabajando || 0) + (c.pendiente || 0);
+    return `<div class="desk ${selAgent === a.id ? "sel" : ""}" data-id="${a.id}">
+      ${ok ? `<div class="alert">${ok}</div>` : ""}
+      <div class="emoji">${a.emoji}</div>
+      <div class="name">${esc(a.nombre)}</div><div class="rol">${esc(a.rol)}</div>
+      <div class="state">
+        ${busy ? `<span class="pill trabajando">trabajando (${busy})</span>` : ""}
+        ${ok ? `<span class="pill necesita_ok">espera tu OK</span>` : ""}
+        ${c.error ? `<span class="pill error">error</span>` : ""}
+        ${!busy && !ok && !c.error ? `<span class="pill">libre</span>` : ""}
+      </div></div>`;
+  }).join("");
+  $("#pendBadge").hidden = !totalOk; $("#pendBadge").textContent = `${totalOk} por aprobar`;
+  if (!$("#agentSel").options.length)
+    $("#agentSel").innerHTML = agents.map(a => `<option value="${a.id}">${a.emoji} ${esc(a.nombre)} — ${esc(a.rol)}</option>`).join("");
+  document.querySelectorAll(".desk").forEach(d => d.onclick = () => {
+    selAgent = selAgent === d.dataset.id ? null : d.dataset.id;
+    if (selAgent) $("#agentSel").value = selAgent;
+    refresh();
+  });
+}
+
+async function loadTasks() {
+  const q = new URLSearchParams(); if (filter) q.set("status", filter); if (selAgent) q.set("agent", selAgent);
+  const tasks = await api("/api/tasks?" + q);
+  $("#tasks").innerHTML = tasks.length ? tasks.map(t => {
+    const a = agentOf(t.agent);
+    return `<div class="task" data-id="${t.id}">
+      <div class="top"><span>${a.emoji} ${esc(a.nombre)} · #${t.id}${t.source === "cron" ? " · rutina" : ""}</span>
+      <span class="pill ${t.status}">${STATES[t.status] || t.status}</span></div>
+      <div class="title">${esc(t.title)}</div>
+      <div class="muted">${new Date(t.created_at).toLocaleString()}</div></div>`;
+  }).join("") : `<div class="empty">Nada por aquí.</div>`;
+  document.querySelectorAll(".task").forEach(el => el.onclick = () => openTask(+el.dataset.id));
+}
+
+async function openTask(id) {
+  current = await api(`/api/tasks/${id}`);
+  const a = agentOf(current.agent);
+  $("#dMeta").textContent = `${a.emoji} ${a.nombre} · ${a.rol} · #${current.id} · ${STATES[current.status]}`;
+  $("#dTitle").textContent = current.title;
+  $("#dInstr").textContent = current.instructions;
+  $("#dErr").textContent = current.error || "";
+  $("#dOut").value = current.output || (current.status === "trabajando" ? "Trabajando…" : "");
+  const canAct = current.status === "necesita_ok";
+  ["#aBtn", "#rvBtn", "#fb"].forEach(s => $(s).disabled = !canAct);
+  $("#rjBtn").disabled = ["aprobado", "rechazado"].includes(current.status);
+  $("#aBtn").textContent = current.status === "error" ? "↻ Reintentar" : "✓ Aprobar";
+  if (current.status === "error") $("#aBtn").disabled = false;
+  $("#fb").value = ""; $("#dlg").showModal();
+}
+
+async function act(fn) { try { await fn(); $("#dlg").close(); refresh(); } catch (e) { alert(e.message); } }
+$("#aBtn").onclick = () => act(() => current.status === "error"
+  ? api(`/api/tasks/${current.id}/retry`, { method:"POST" })
+  : api(`/api/tasks/${current.id}/approve`, { method:"POST", body: JSON.stringify({ output: $("#dOut").value }) }));
+$("#rjBtn").onclick = () => act(() => api(`/api/tasks/${current.id}/reject`, { method:"POST" }));
+$("#rvBtn").onclick = () => { if ($("#fb").value.trim()) act(() => api(`/api/tasks/${current.id}/revise`, { method:"POST", body: JSON.stringify({ feedback: $("#fb").value }) })); };
+$("#cpBtn").onclick = () => navigator.clipboard.writeText($("#dOut").value);
+$("#clBtn").onclick = () => $("#dlg").close();
+
+$("#sendBtn").onclick = async () => {
+  const instructions = $("#instr").value.trim(); if (!instructions) return;
+  $("#sendBtn").disabled = true;
+  try {
+    await api("/api/tasks", { method:"POST", body: JSON.stringify({ agent: $("#agentSel").value, instructions }) });
+    $("#instr").value = ""; $("#sendMsg").textContent = "Enviada ✓"; setTimeout(() => $("#sendMsg").textContent = "", 2500);
+    refresh();
+  } catch (e) { alert(e.message); } finally { $("#sendBtn").disabled = false; }
+};
+
+$("#jobBtn").onclick = async () => { await api(`/api/jobs/${$("#jobSel").value}`, { method:"POST" }); refresh(); };
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.remove("on"));
+  b.classList.add("on"); filter = b.dataset.f; loadTasks();
+});
+
+function refresh() { loadAgents().then(loadTasks).catch(console.error); }
+api("/api/jobs").then(js => $("#jobSel").innerHTML = js.map(j => `<option value="${j.id}">${esc(j.title)}</option>`).join(""));
+refresh(); setInterval(() => { if (!$("#dlg").open) refresh(); }, 5000);
+</script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+# Blueprint de Render. Horarios en UTC (Lima = UTC-5).
+services:
+  - type: web
+    name: agencia-web
+    runtime: python
+    region: virginia   # misma zona que la base de Neon (aws-us-east-1)
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: DASHBOARD_PASSWORD
+        sync: false
+      - key: RUN_INLINE
+        value: "1"
+
+  # Lun–Vie 7:55 a. m. Lima
+  - type: cron
+    name: agencia-resumen-diario
+    runtime: python
+    region: virginia   # misma zona que la base de Neon (aws-us-east-1)
+    schedule: "55 12 * * 1-5"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m app.cron resumen_diario
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+
+  # Lunes 7:30 a. m. Lima
+  - type: cron
+    name: agencia-contenido-semanal
+    runtime: python
+    region: virginia   # misma zona que la base de Neon (aws-us-east-1)
+    schedule: "30 12 * * 1"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m app.cron contenido_semanal
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+
+  # Miércoles 7:30 a. m. Lima
+  - type: cron
+    name: agencia-prospeccion
+    runtime: python
+    region: virginia   # misma zona que la base de Neon (aws-us-east-1)
+    schedule: "30 12 * * 3"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m app.cron prospeccion_semanal
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
