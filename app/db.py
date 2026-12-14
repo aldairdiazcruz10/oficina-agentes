@@ -34,6 +34,8 @@ class Task(Base):
     feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     source: Mapped[str] = mapped_column(String(20), default="manual")  # manual | cron
+    proposals: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON: acciones propuestas (correo, evento)
+    results: Mapped[str | None] = mapped_column(Text, nullable=True)    # JSON: resultado al ejecutarlas
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 
@@ -48,6 +50,8 @@ class Task(Base):
             "feedback": self.feedback,
             "error": self.error,
             "source": self.source,
+            "proposals": __import__("json").loads(self.proposals) if self.proposals else [],
+            "results": __import__("json").loads(self.results) if self.results else [],
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
@@ -98,5 +102,27 @@ class Meeting(Base):
         }
 
 
+class Integration(Base):
+    """Cuentas externas conectadas (Google). El token va cifrado."""
+    __tablename__ = "integrations"
+
+    provider: Mapped[str] = mapped_column(String(30), primary_key=True)
+    account: Mapped[str] = mapped_column(String(200), default="")
+    token_enc: Mapped[str] = mapped_column(Text)
+    scopes: Mapped[str] = mapped_column(Text, default="")
+    connected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+def migrate() -> None:
+    """Agrega columnas nuevas a tablas existentes (create_all no lo hace)."""
+    from sqlalchemy import inspect, text
+    cols = {c["name"] for c in inspect(engine).get_columns("tasks")}
+    with engine.begin() as conn:
+        for name in ("proposals", "results"):
+            if name not in cols:
+                conn.execute(text(f"ALTER TABLE tasks ADD COLUMN {name} TEXT"))
+
+
 def init_db() -> None:
     Base.metadata.create_all(engine)
+    migrate()

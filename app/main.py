@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -55,8 +55,14 @@ class NewTask(BaseModel):
     title: str | None = None
 
 
+class ExecItem(BaseModel):
+    index: int
+    mode: str = "draft"  # draft | send (correos)
+
+
 class Approve(BaseModel):
     output: str | None = None  # por si editaste el texto antes de aprobar
+    execute: list[ExecItem] | None = None  # propuestas (correo / evento) que apruebas ejecutar
 
 
 class Revise(BaseModel):
@@ -152,6 +158,18 @@ def approve(task_id: int, body: Approve | None = None):
             raise HTTPException(409, f"La tarea está en estado '{task.status}'")
         if body and body.output:
             task.output = body.output
+        results = []
+        if body and body.execute:
+            from . import google
+            props = json.loads(task.proposals or "[]")
+            for item in body.execute:
+                if not 0 <= item.index < len(props):
+                    continue
+                try:
+                    results.append({"index": item.index, "ok": True, "msg": google.execute(props[item.index], item.mode)})
+                except Exception as e:  # noqa: BLE001
+                    results.append({"index": item.index, "ok": False, "msg": str(e)[:500]})
+        task.results = json.dumps(results, ensure_ascii=False) if results else None
         task.status, task.updated_at = "aprobado", now()
         s.commit()
         return task.to_dict()
@@ -266,3 +284,55 @@ def meeting_actions(meeting_id: int, body: MeetingActions, bg: BackgroundTasks):
         _queue(bg, t.id)
         created.append(t.to_dict())
     return created
+
+
+# ---------- Conexiones (Google) ----------
+def _base_url(request: Request) -> str:
+    import os
+    url = os.getenv("BASE_URL") or os.getenv("RENDER_EXTERNAL_URL")
+    if url:
+        return url.rstrip("/")
+    host = request.headers.get("host", "localhost:8000")
+    return ("http://" if host.startswith(("localhost", "127.")) else "https://") + host
+
+
+@app.get("/api/integrations")
+def integrations():
+    from . import google
+    return {"google": google.status()}
+
+
+@app.get("/auth/google/start")
+def google_start(request: Request):
+    from . import google
+    if not google.configured():
+        return HTMLResponse("<p>Falta configurar GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en Render.</p><a href='/'>Volver</a>", 400)
+    state = secrets.token_urlsafe(24)
+    resp = RedirectResponse(google.auth_url(_base_url(request) + "/auth/google/callback", state))
+    resp.set_cookie("g_state", state, max_age=600, httponly=True, samesite="lax", secure=_base_url(request).startswith("https"))
+    return resp
+
+
+@app.get("/auth/google/callback")
+def google_callback(request: Request, code: str | None = None, state: str | None = None, error: str | None = None):
+    from urllib.parse import quote
+
+    from . import google
+    if error or not code:
+        return RedirectResponse(f"/?conectado=error&msg={quote(error or 'cancelado')}")
+    if not state or not secrets.compare_digest(state, request.cookies.get("g_state", "")):
+        return RedirectResponse("/?conectado=error&msg=" + quote("La sesión de conexión expiró, inténtalo de nuevo"))
+    try:
+        email = google.exchange_code(code, _base_url(request) + "/auth/google/callback")
+    except Exception as e:  # noqa: BLE001
+        return RedirectResponse("/?conectado=error&msg=" + quote(str(e)[:200]))
+    resp = RedirectResponse("/?conectado=google&cuenta=" + quote(email))
+    resp.delete_cookie("g_state")
+    return resp
+
+
+@app.post("/api/integrations/google/disconnect")
+def google_disconnect():
+    from . import google
+    google.disconnect()
+    return google.status()

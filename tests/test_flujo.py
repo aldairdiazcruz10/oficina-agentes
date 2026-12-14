@@ -77,3 +77,84 @@ def test_reuniones():
         assert "Plan semanal" in handle_sofia_tool("ver_agenda_sala", {})
         cancel = c.post(f"/api/meetings/{r1.json()['id']}/cancel")
         assert cancel.json()["status"] == "cancelada"
+
+
+def test_google_propuestas(monkeypatch):
+    import json
+
+    from app import google
+    from app.db import SessionLocal, Task
+
+    proposals = []
+    h = google.make_handler(proposals)
+    assert "Propuesta guardada" in h("proponer_correo", {"para": "cliente@x.com", "asunto": "Cotización", "cuerpo": "Hola"})
+    assert "email válido" in h("proponer_correo", {"para": "sin-correo", "asunto": "x", "cuerpo": "y"})
+    assert "evento" in h("proponer_evento", {"titulo": "Demo", "inicio": "2030-01-07T10:00:00-05:00"})
+    assert len(proposals) == 2
+
+    ejecutados = []
+    monkeypatch.setattr(google, "execute", lambda p, mode="draft": ejecutados.append((p["tipo"], mode)) or f"ok {mode}")
+    with TestClient(app) as c:
+        t = c.post("/api/tasks", json={"agent": "propuestas", "instructions": "cotiza"}).json()
+        with SessionLocal() as s:
+            s.get(Task, t["id"]).proposals = json.dumps(proposals)
+            s.commit()
+        t = c.get(f"/api/tasks/{t['id']}").json()
+        assert len(t["proposals"]) == 2
+        t = c.post(f"/api/tasks/{t['id']}/approve", json={"execute": [{"index": 0, "mode": "send"}]}).json()
+        assert t["status"] == "aprobado" and t["results"][0]["ok"] and ejecutados == [("correo", "send")]
+
+        assert c.get("/api/integrations").json()["google"]["configured"] is False
+        assert c.get("/auth/google/start", follow_redirects=False).status_code == 400
+
+
+def test_migracion_columnas(tmp_path):
+    import sqlite3
+
+    from sqlalchemy import create_engine, inspect
+
+    import app.db as db
+    path = tmp_path / "vieja.db"
+    con = sqlite3.connect(path)
+    con.execute("CREATE TABLE tasks (id INTEGER PRIMARY KEY, agent TEXT, title TEXT, instructions TEXT, status TEXT, output TEXT,"
+                " feedback TEXT, error TEXT, source TEXT, created_at TEXT, updated_at TEXT)")
+    con.commit(); con.close()
+    old = db.engine
+    db.engine = create_engine(f"sqlite:///{path}")
+    try:
+        db.init_db()
+        cols = {c["name"] for c in inspect(db.engine).get_columns("tasks")}
+        assert {"proposals", "results"} <= cols
+    finally:
+        db.engine = old
+
+
+def test_google_gmail_parsing(monkeypatch):
+    import base64
+
+    from app import google
+
+    enc = lambda t: base64.urlsafe_b64encode(t.encode()).decode().rstrip("=")
+    calls = []
+
+    def fake_api(method, url, **kw):
+        calls.append((method, url, kw))
+        if url.endswith("/messages") and method == "GET":
+            return {"messages": [{"id": "m1"}]}
+        if url.endswith("/messages/m1"):
+            return {"labelIds": ["UNREAD"], "snippet": "Hola &amp; gracias", "threadId": "t1",
+                    "payload": {"headers": [{"name": "From", "value": "Ana <ana@x.com>"}, {"name": "Subject", "value": "Cotización"},
+                                            {"name": "Message-ID", "value": "<abc@x>"}],
+                                "mimeType": "multipart/alternative",
+                                "parts": [{"mimeType": "text/plain", "body": {"data": enc("¿Me envías el precio?")}}]}}
+        return {"id": "ok", "summary": "Demo", "start": {"dateTime": "2030-01-07T10:00:00-05:00"}}
+
+    monkeypatch.setattr(google, "_api", fake_api)
+    assert "NO LEÍDO" in google.list_emails() and "Hola & gracias" in google.list_emails()
+    assert "¿Me envías el precio?" in google.read_email("m1")
+    assert "Borrador" in google.execute({"tipo": "correo", "para": "ana@x.com", "asunto": "Re: Cotización", "cuerpo": "Claro", "responder_a": "m1"})
+    post = [c for c in calls if c[0] == "POST"][-1]
+    assert post[1].endswith("/drafts") and post[2]["json"]["message"]["threadId"] == "t1"
+    raw = base64.urlsafe_b64decode(post[2]["json"]["message"]["raw"]).decode()
+    assert "In-Reply-To: <abc@x>" in raw and "To: ana@x.com" in raw
+    assert "Evento creado" in google.execute({"tipo": "evento", "titulo": "Demo", "inicio": "2030-01-07T10:00:00"})

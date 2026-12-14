@@ -198,6 +198,19 @@
   .when input[type=datetime-local] { padding:6px 8px; }
   #mParts .chip { border-color:var(--line); }
 
+  /* Conexiones y propuestas */
+  .gcard { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:10px; }
+  .g-h { display:flex; gap:12px; align-items:center; } .g-h > div { flex:1; }
+  #gConnect { display:inline-flex; gap:8px; align-items:center; background:#fff; color:#1f1d1a; border:1px solid var(--line); align-self:flex-start; padding:10px 16px; }
+  #gConnect:hover { background:var(--soft); }
+  .guide ol { padding-left:1.2em; margin:.5em 0; line-height:1.6; } .guide li { margin:.3em 0; }
+  code { background:var(--soft); padding:1px 5px; border-radius:5px; font-size:12px; word-break:break-all; }
+  .prop { border-top:1px dashed var(--line); padding:10px 0; } .prop:first-of-type { border-top:0; }
+  .p-h { display:flex; gap:10px; align-items:center; } .p-t { flex:1; display:flex; flex-direction:column; gap:2px; }
+  .pmode { padding:6px 8px; font-size:12px; max-width:190px; }
+  .mailpre { white-space:pre-wrap; font-family:inherit; background:var(--soft); padding:10px; border-radius:8px; margin:6px 0 0; font-size:13px; }
+  .ok-t { color:var(--ok); } .err-t { color:var(--warn); }
+
   /* Toasts */
   body.drawer-open #toasts { right:calc(min(620px,100vw) + 20px); }
   #toasts { position:fixed; right:20px; transition:right .28s; bottom:20px; z-index:60; display:flex; flex-direction:column; gap:10px; align-items:flex-end; }
@@ -220,6 +233,7 @@
   <div class="hdr-right">
     <span id="clock" class="muted"></span>
     <button class="ghost sm" id="meetBtn">📅 Reuniones</button>
+    <button class="ghost sm" id="connBtn">🔌 Conexiones</button>
     <select id="jobSel" title="Rutinas"></select>
     <button class="ghost sm" id="jobBtn">▶ Lanzar rutina</button>
   </div>
@@ -786,7 +800,7 @@ function whenText(iso) {
 let meetView = null, mSel = new Set(["todos"]), meetKey = "";
 const avs = ids => `<span class="avs">${ids.map(id => avatar(id, 22)).join("")}</span>`;
 function openMeetings(id = "panel") {
-  current = null; meetView = id; meetKey = "";
+  current = null; connView = false; meetView = id; meetKey = "";
   showDrawer(); renderMeetings(true);
 }
 function meetingCard(m) {
@@ -936,13 +950,13 @@ async function clickAgent(id) {
 
 /* ================= Composer ================= */
 const SUGG = {
-  jefe: ["¿Qué tengo pendiente hoy?", "Agenda una reunión con todos mañana a las 10", "¿La sala de juntas está libre hoy?", "Organiza mi semana para conseguir mi primer cliente"],
+  jefe: ["¿Qué tengo pendiente hoy?", "Resúmeme mis correos de hoy", "¿Qué tengo en mi calendario esta semana?", "Agenda una reunión con todos mañana a las 10", "¿La sala de juntas está libre hoy?", "Organiza mi semana para conseguir mi primer cliente"],
   contenido: ["Prepárame 3 hooks para vender automatización a restaurantes", "Guion de TikTok: antes y después de automatizar un reporte", "Post de LinkedIn presentando mis servicios"],
   portafolio: ["Caso de estudio de un sistema de trámites en Flask", "Texto para la sección 'Sobre mí' de mi web"],
   prospeccion: ["Mensajes de primer contacto para clínicas dentales", "¿Qué nichos en Lima necesitan automatización?"],
   propuestas: ["Propuesta: sistema de citas con recordatorios por WhatsApp para una clínica", "Cotización de una web con panel de administración"],
   mentor: ["Plan de estudio de esta semana", "¿Qué debo aprender para vender automatizaciones con IA?"],
-  admin: ["Correo amable para cobrar una factura vencida", "Checklist para iniciar un proyecto con un cliente"],
+  admin: ["Revisa si algún cliente respondió sobre pagos", "Correo amable para cobrar una factura vencida", "Checklist para iniciar un proyecto con un cliente"],
 };
 function setTarget(id) {
   target = id; const a = agentOf(id);
@@ -1005,16 +1019,16 @@ function showDrawer() {
   $("#drawerBg").hidden = false; $("#drawer").classList.add("open"); $("#drawer").setAttribute("aria-hidden", "false");
 }
 async function openTask(id) {
-  current = id; meetView = null; editMode = false; currentKey = "";
+  current = id; meetView = null; connView = false; editMode = false; currentKey = "";
   showDrawer();
   await loadCurrent();
 }
 function closeDrawer() {
-  current = null; meetView = null; document.body.classList.remove("drawer-open"); $("#drawer").classList.remove("open"); $("#drawer").setAttribute("aria-hidden", "true");
-  setTimeout(() => { if (!current && !meetView) $("#drawerBg").hidden = true; }, 250);
+  current = null; meetView = null; connView = false; document.body.classList.remove("drawer-open"); $("#drawer").classList.remove("open"); $("#drawer").setAttribute("aria-hidden", "true");
+  setTimeout(() => { if (!current && !meetView && !connView) $("#drawerBg").hidden = true; }, 250);
 }
 $("#drawerBg").onclick = closeDrawer;
-document.addEventListener("keydown", e => { if (e.key === "Escape" && (current || meetView)) closeDrawer(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && (current || meetView || connView)) closeDrawer(); });
 
 async function loadCurrent() {
   if (!current) return;
@@ -1044,6 +1058,7 @@ function renderDrawer(t) {
   else {
     if (t.feedback && t.output) body += `<div class="note">✨ Versión corregida con tu pedido: “${esc(t.feedback)}”</div>`;
     if (t.output) body += msgAgent(t);
+    if (t.proposals?.length) body += proposalsBlock(t);
     if (t.status === "error") body += `<div class="note err">⚠ ${esc(t.error)}</div>`;
   }
   $("#dBody").innerHTML = body;
@@ -1069,17 +1084,95 @@ function renderDrawer(t) {
   if (fb) { fb.addEventListener("input", () => grow(fb)); fb.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("#rvBtn").click(); }); }
   $("#rvBtn")?.addEventListener("click", () => { const f = fb.value.trim(); if (!f) return fb.focus();
     act(() => api(`/api/tasks/${t.id}/revise`, { method: "POST", body: JSON.stringify({ feedback: f }) }), () => { say(t.agent, "¡Lo corrijo! ✍️"); fb.value = ""; }); });
+  document.querySelectorAll(".pmode").forEach(x => x.addEventListener("change", approveLabel)); approveLabel();
   $("#aBtn")?.addEventListener("click", e => { const out = editMode ? $("#editOut").value : null;
-    act(() => api(`/api/tasks/${t.id}/approve`, { method: "POST", body: JSON.stringify({ output: out }) }), () => { confetti(e.target); say(t.agent, "¡Gracias! 🙌"); setTimeout(closeDrawer, 700); }); });
+    const execute = [...document.querySelectorAll(".pmode")].filter(x => x.value !== "skip").map(x => ({ index: +x.dataset.i, mode: x.value === "send" ? "send" : "draft" }));
+    let res = null;
+    act(async () => { res = await api(`/api/tasks/${t.id}/approve`, { method: "POST", body: JSON.stringify({ output: out, execute }) }); }, () => {
+      confetti(e.target); say(t.agent, "¡Gracias! 🙌");
+      (res?.results || []).forEach(r => toast({ id: t.agent, title: r.ok ? "✓ Hecho" : "⚠ No se pudo", body: r.msg }));
+      setTimeout(closeDrawer, res?.results?.some(r => !r.ok) ? 2500 : 700);
+    }); });
   $("#rjBtn")?.addEventListener("click", () => act(() => api(`/api/tasks/${t.id}/reject`, { method: "POST" }), closeDrawer));
   $("#retryBtn")?.addEventListener("click", () => act(() => api(`/api/tasks/${t.id}/retry`, { method: "POST" })));
   $("#againBtn")?.addEventListener("click", () => act(() => api("/api/tasks", { method: "POST", body: JSON.stringify({ agent: t.agent, instructions: t.instructions }) }), closeDrawer));
   $("#cpBtn")?.addEventListener("click", e => { navigator.clipboard.writeText(t.output || ""); e.target.textContent = "✓ Copiado"; });
 }
+function proposalsBlock(t) {
+  const done = t.status === "aprobado";
+  return `<div class="acta"><h4>📎 Acciones propuestas</h4>${t.proposals.map((p, i) => {
+    const r = (t.results || []).find(x => x.index === i), mail = p.tipo === "correo";
+    const title = mail ? `✉️ Correo a <b>${esc(p.para)}</b>` : `📅 Evento: <b>${esc(p.titulo)}</b>`;
+    const sub = mail ? `Asunto: ${esc(p.asunto)}${p.responder_a ? " · en respuesta a un correo" : ""}${p.cc ? ` · cc: ${esc(p.cc)}` : ""}`
+      : `${whenText(p.inicio)}${p.invitados?.length ? ` · invitados: ${esc(p.invitados.join(", "))}` : ""}`;
+    const ctrl = done ? (r ? `<span class="pill ${r.ok ? "aprobado" : "error"}">${r.ok ? "✓ hecho" : "⚠ falló"}</span>` : `<span class="pill rechazado">no ejecutada</span>`)
+      : t.status !== "necesita_ok" ? "" : mail
+        ? `<select class="pmode" data-i="${i}"><option value="draft">Guardar borrador en Gmail</option><option value="send">Enviar al aprobar</option><option value="skip">No hacer nada</option></select>`
+        : `<select class="pmode" data-i="${i}"><option value="create">Crear al aprobar</option><option value="skip">No crear</option></select>`;
+    return `<div class="prop"><div class="p-h"><span class="p-t">${title}<span class="muted small">${sub}</span></span>${ctrl}</div>
+      ${r ? `<div class="small ${r.ok ? "ok-t" : "err-t"}">${esc(r.msg)}</div>` : ""}
+      ${mail ? `<details><summary class="small muted">Ver el correo</summary><pre class="mailpre">${esc(p.cuerpo)}</pre></details>` : p.descripcion ? `<div class="small muted">${esc(p.descripcion)}</div>` : ""}</div>`;
+  }).join("")}</div>`;
+}
+function approveLabel() {
+  const n = [...document.querySelectorAll(".pmode")].filter(x => x.value !== "skip").length;
+  const send = [...document.querySelectorAll(".pmode")].some(x => x.value === "send");
+  if ($("#aBtn")) $("#aBtn").textContent = n ? `✓ Aprobar y ${send ? "enviar" : "ejecutar"} (${n})` : `✓ Aprobar${editMode ? " con mis cambios" : ""}`;
+}
 async function act(fn, after) {
   try { await fn(); editMode = false; currentKey = ""; if (after) after(); await refresh(); }
   catch (e) { toast({ title: "Algo falló", body: e.message }); }
 }
+
+/* ================= Conexiones ================= */
+let connView = false;
+function openConnections() { current = null; meetView = null; connView = true; showDrawer(); renderConnections(); }
+const GLOGO = `<svg viewBox="0 0 48 48" width="30" height="30"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.6 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.8-6C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.4 0-11.7-4.1-13.6-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>`;
+const GTOOLS = { jefe: "lee tu correo y calendario · propone correos y eventos", admin: "lee correos y calendario · propone correos de cobro",
+  propuestas: "lee correos · propone envío de cotizaciones", prospeccion: "lee correos · propone mensajes a prospectos",
+  portafolio: "lee correos", mentor: "ve tu calendario para planificar", contenido: "—" };
+async function renderConnections() {
+  if (!connView) return;
+  let g;
+  try { g = (await api("/api/integrations")).google; } catch (e) { return toast({ title: "No pude cargar las conexiones", body: e.message }); }
+  const redirect = location.origin + "/auth/google/callback";
+  $("#dHead").innerHTML = `<span class="av" style="width:44px;height:44px;background:#f3eee6;display:grid;place-items:center;font-size:22px">🔌</span>
+    <div class="who"><b>Conexiones</b><span class="muted">Las apps que tu equipo puede usar</span></div><button class="x" title="Cerrar (Esc)">✕</button>`;
+  $("#dHead .x").onclick = closeDrawer;
+  const state = !g.configured
+    ? `<div class="note err" style="text-align:left">Falta configurar Google en Render (<code>GOOGLE_CLIENT_ID</code> y <code>GOOGLE_CLIENT_SECRET</code>).</div>
+       <details open class="guide"><summary><b>Cómo obtenerlos (10 min)</b></summary><ol>
+       <li>Entra a <b>console.cloud.google.com</b> y crea un proyecto <i>oficina-agentes</i>.</li>
+       <li>En <b>APIs y servicios → Biblioteca</b>, habilita <b>Gmail API</b> y <b>Google Calendar API</b>.</li>
+       <li>En <b>Google Auth Platform</b> (pantalla de consentimiento): tipo <b>Externo</b>, tu correo como contacto, y agrégate como usuario de prueba.</li>
+       <li>En <b>Clientes → Crear cliente</b>: tipo <b>Aplicación web</b>, y en URI de redireccionamiento autorizados pega:<br>
+         <code class="copy" id="redir">${esc(redirect)}</code> <button class="ghost sm" id="cpRedir">Copiar</button></li>
+       <li>Copia el <b>ID de cliente</b> y el <b>secreto</b> en Render → Environment como <code>GOOGLE_CLIENT_ID</code> y <code>GOOGLE_CLIENT_SECRET</code>.</li>
+       <li>En <b>Público</b> pulsa <b>Publicar app</b> (pasa a “En producción”) para que el permiso no venza cada 7 días.</li></ol></details>`
+    : !g.connected
+      ? `<p>Conecta tu cuenta para que tus agentes lean tu correo y tu calendario.</p><button id="gConnect">${GLOGO.replace('width="30" height="30"', 'width="18" height="18"')} Conectar con Google</button>
+         <p class="muted small">Google te mostrará un aviso de “app no verificada” porque es tu app personal: pulsa <b>Configuración avanzada → Ir a oficina-agentes</b>.</p>`
+      : `<div class="done-banner">✓ Conectado como ${esc(g.account)}</div><p class="muted small">Desde ${new Date(g.connected_at).toLocaleString("es-PE")}</p>
+         <button class="ghost sm" id="gOff">Desconectar</button>`;
+  $("#dBody").innerHTML = `<div class="gcard"><div class="g-h">${GLOGO}<div><b>Gmail + Google Calendar</b><div class="muted small">Leer correos y agenda · proponer correos y eventos</div></div>
+      <span class="pill ${g.connected ? "aprobado" : "rechazado"}">${g.connected ? "conectado" : "desconectado"}</span></div>${state}</div>
+    <div class="acta"><h4>Qué puede hacer cada agente</h4>${agents.map(a => `<div class="act">${avatar(a.id, 26)}<span><b>${esc(a.nombre)}</b><br><span class="muted small">${GTOOLS[a.id] || "—"}</span></span></div>`).join("")}</div>
+    <div class="gcard"><div class="g-h"><span style="font-size:26px">💬</span><div><b>WhatsApp</b><div class="muted small">Próximamente · requiere WhatsApp Business (API oficial de Meta)</div></div><span class="pill">pronto</span></div></div>`;
+  $("#dFoot").innerHTML = `<div class="muted small">🔒 Los agentes solo <b>leen</b>. Enviar un correo o crear un evento siempre pasa por tu OK al aprobar el borrador.</div>`;
+  $("#gConnect")?.addEventListener("click", () => location.href = "/auth/google/start");
+  $("#gOff")?.addEventListener("click", () => act(() => api("/api/integrations/google/disconnect", { method: "POST" }), renderConnections));
+  $("#cpRedir")?.addEventListener("click", e => { navigator.clipboard.writeText(redirect); e.target.textContent = "✓"; });
+}
+(() => {  // regreso desde Google
+  const q = new URLSearchParams(location.search), c = q.get("conectado");
+  if (!c) return;
+  history.replaceState(null, "", "/");
+  setTimeout(() => {
+    if (c === "google") toast({ title: "Google conectado ✅", body: q.get("cuenta") || "" });
+    else toast({ title: "No se pudo conectar Google", body: q.get("msg") || "" });
+    openConnections();
+  }, 600);
+})();
 
 /* ================= Notificaciones ================= */
 function toast({ id, title, body, action }) {
@@ -1139,6 +1232,7 @@ document.querySelectorAll(".views button").forEach(b => b.onclick = () => {
   $("#officeView").hidden = b.dataset.v !== "office"; $("#boardView").hidden = b.dataset.v !== "board";
 });
 $("#meetBtn").onclick = () => openMeetings("panel");
+$("#connBtn").onclick = openConnections;
 $("#jobBtn").onclick = async () => {
   const j = $("#jobSel").value, t = await api(`/api/jobs/${j}`, { method: "POST" });
   say(t.agent, "¡En eso! 🔁"); toast({ id: t.agent, title: `Rutina lanzada: ${t.title}` }); refresh();
