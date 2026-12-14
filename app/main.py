@@ -1,4 +1,6 @@
 import base64
+import json
+from datetime import datetime
 import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -12,7 +14,8 @@ from sqlalchemy import func, select
 from .agents import AGENTS
 from .config import DASHBOARD_PASSWORD, RUN_INLINE
 from .cron import JOBS
-from .db import SessionLocal, Task, init_db, now
+from .db import Meeting, SessionLocal, Task, init_db, now
+from .meetings import Conflict, create_meeting, run_meeting, start_due
 from .runner import create_task, run_task
 
 STATIC = Path(__file__).parent / "static"
@@ -58,6 +61,17 @@ class Approve(BaseModel):
 
 class Revise(BaseModel):
     feedback: str
+
+
+class NewMeeting(BaseModel):
+    title: str
+    objective: str | None = None
+    start: datetime | None = None  # None = ahora
+    participants: list[str] | None = None  # None o ["todos"] = todo el equipo
+
+
+class MeetingActions(BaseModel):
+    indices: list[int] | None = None  # None = todas
 
 
 # ---------- Helpers ----------
@@ -186,3 +200,69 @@ def trigger_job(job: str, bg: BackgroundTasks):
     task = create_task(agent, instructions, title=title, source="cron")
     _queue(bg, task.id)
     return task.to_dict()
+
+
+# ---------- Sala de juntas ----------
+def _kick_due(bg: BackgroundTasks) -> None:
+    for mid in start_due():
+        bg.add_task(run_meeting, mid)
+
+
+@app.get("/api/meetings")
+def list_meetings(bg: BackgroundTasks, limit: int = 30):
+    _kick_due(bg)
+    with SessionLocal() as s:
+        rows = s.scalars(select(Meeting).where(Meeting.status != "cancelada")
+                         .order_by(Meeting.scheduled_at.desc()).limit(min(limit, 100)))
+        return [m.to_dict() for m in rows]
+
+
+@app.get("/api/meetings/{meeting_id}")
+def get_meeting(meeting_id: int):
+    with SessionLocal() as s:
+        m = s.get(Meeting, meeting_id)
+        if m is None:
+            raise HTTPException(404, "Reunión no encontrada")
+        return m.to_dict()
+
+
+@app.post("/api/meetings", status_code=201)
+def new_meeting(body: NewMeeting, bg: BackgroundTasks):
+    try:
+        m = create_meeting(body.title, body.objective, body.start, body.participants)
+    except Conflict as e:
+        raise HTTPException(409, str(e)) from e
+    _kick_due(bg)
+    return get_meeting(m.id)
+
+
+@app.post("/api/meetings/{meeting_id}/cancel")
+def cancel_meeting(meeting_id: int):
+    with SessionLocal() as s:
+        m = s.get(Meeting, meeting_id)
+        if m is None or m.status != "programada":
+            raise HTTPException(409, "Solo se cancelan reuniones programadas")
+        m.status = "cancelada"
+        s.commit()
+        return m.to_dict()
+
+
+@app.post("/api/meetings/{meeting_id}/actions", status_code=201)
+def meeting_actions(meeting_id: int, body: MeetingActions, bg: BackgroundTasks):
+    """Convierte las acciones del acta en tareas (con tu OK)."""
+    with SessionLocal() as s:
+        m = s.get(Meeting, meeting_id)
+        if m is None or m.status != "terminada":
+            raise HTTPException(409, "La reunión aún no termina")
+        if m.actions_done:
+            raise HTTPException(409, "Las tareas de esta reunión ya se crearon")
+        actions = json.loads(m.actions or "[]")
+        chosen = [a for i, a in enumerate(actions) if body.indices is None or i in body.indices]
+        m.actions_done = True
+        s.commit()
+    created = []
+    for a in chosen:
+        t = create_task(a["agente"], f"{a['tarea']}\n\n(Acordado en la reunión «{m.title}».)", title=a["tarea"][:200], source="reunion")
+        _queue(bg, t.id)
+        created.append(t.to_dict())
+    return created

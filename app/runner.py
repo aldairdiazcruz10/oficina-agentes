@@ -5,7 +5,7 @@ from sqlalchemy import select, update
 
 from .agents import AGENTS, build_system
 from .db import SessionLocal, Task, now
-from .llm import complete
+from .llm import complete, complete_with_tools
 
 
 def team_snapshot(session) -> str:
@@ -28,6 +28,8 @@ def team_snapshot(session) -> str:
     lineas.append(f"\nAprobadas en los últimos 7 días: {len(recientes)}")
     for t in recientes[:15]:
         lineas.append(f"- #{t.id} {t.agent}: {t.title}")
+    from .meetings import agenda_text
+    lineas.append("\nSala de juntas:\n" + agenda_text(session))
     return "\n".join(lineas)
 
 
@@ -52,7 +54,8 @@ def run_task(task_id: int) -> None:
 
         prompt = task.instructions
         if task.agent == "jefe":
-            prompt += "\n\nEstado actual del equipo:\n" + team_snapshot(s)
+            from .meetings import lima_now
+            prompt += f"\n\nAhora es {lima_now()}.\nEstado actual del equipo:\n" + team_snapshot(s)
 
         messages = [{"role": "user", "content": prompt}]
         if task.output and task.feedback:  # revisión pedida desde el dashboard
@@ -62,7 +65,11 @@ def run_task(task_id: int) -> None:
             ]
 
         try:
-            task.output = complete(build_system(agent), messages)
+            if task.agent == "jefe":  # Sofía puede ver y reservar la sala de juntas
+                from .meetings import SOFIA_TOOLS, handle_sofia_tool
+                task.output = complete_with_tools(build_system(agent), messages, SOFIA_TOOLS, handle_sofia_tool)
+            else:
+                task.output = complete(build_system(agent), messages)
             task.status, task.error = "necesita_ok", None
         except Exception as e:  # noqa: BLE001
             task.status, task.error = "error", str(e)[:2000]

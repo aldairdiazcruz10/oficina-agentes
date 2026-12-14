@@ -172,6 +172,32 @@
   .fb-row textarea { flex:1; resize:none; min-height:42px; max-height:140px; }
   .done-banner { display:flex; align-items:center; gap:10px; color:var(--ok); font-weight:600; }
 
+  /* Sala de juntas */
+  .small { font-size:12px; }
+  .m-sec h4, .acta h4 { margin:4px 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+  .m-sec { display:flex; flex-direction:column; gap:8px; }
+  .mcard { background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px 12px; cursor:pointer; transition:border-color .15s, transform .1s; }
+  .mcard:hover { border-color:var(--accent); transform:translateY(-1px); }
+  .mc-top, .mc-bot { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .mc-bot { margin-top:6px; font-size:12px; }
+  .avs { display:inline-flex; } .avs .av { margin-left:-6px; border:2px solid #fff; } .avs .av:first-child { margin-left:0; }
+  .live { display:flex; gap:6px; align-items:center; background:#fde8e6; color:var(--warn); padding:10px 12px; border-radius:12px; cursor:pointer; }
+  .live .sp, .d-actions .sp { flex:1; }
+  .m-detail h3 { margin:0 0 4px; font-size:18px; }
+  .m-parts { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .mp { display:inline-flex; align-items:center; gap:5px; background:#fff; border:1px solid var(--line); border-radius:999px; padding:2px 9px 2px 2px; font-size:12px; }
+  .m-obj { margin-top:10px; background:var(--soft); border-radius:10px; padding:8px 10px; }
+  .who-s { font-size:11px; font-weight:700; color:var(--accent); margin-bottom:2px; }
+  .acta { background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
+  .act { display:flex; gap:10px; align-items:flex-start; padding:8px 0; border-top:1px dashed var(--line); cursor:pointer; }
+  .act:first-of-type { border-top:0; } .act input { margin-top:7px; accent-color:var(--accent); }
+  .sched { display:flex; flex-direction:column; gap:8px; }
+  .sched textarea { resize:none; }
+  .when { display:flex; gap:12px; align-items:center; flex-wrap:wrap; font-size:13px; }
+  .when input[type=radio] { accent-color:var(--accent); }
+  .when input[type=datetime-local] { padding:6px 8px; }
+  #mParts .chip { border-color:var(--line); }
+
   /* Toasts */
   body.drawer-open #toasts { right:calc(min(620px,100vw) + 20px); }
   #toasts { position:fixed; right:20px; transition:right .28s; bottom:20px; z-index:60; display:flex; flex-direction:column; gap:10px; align-items:flex-end; }
@@ -193,6 +219,7 @@
   </div>
   <div class="hdr-right">
     <span id="clock" class="muted"></span>
+    <button class="ghost sm" id="meetBtn">📅 Reuniones</button>
     <select id="jobSel" title="Rutinas"></select>
     <button class="ghost sm" id="jobBtn">▶ Lanzar rutina</button>
   </div>
@@ -318,15 +345,15 @@ function seatedPerson(L) {  // de espaldas, sentado
     <circle cx="0" cy="-40" r="10.5" fill="${L.hair}"/>
     ${L.long ? `<rect x="-11" y="-44" width="22" height="22" rx="7" fill="${L.hair}"/>` : ""}</g>`;
 }
-function seatedFront(L) {  // de frente, sentado (Aldair)
+function seatedFront(L, glasses = false) {  // de frente, sentado
   return `<g class="person">
     <rect x="-11" y="-28" width="22" height="28" rx="8" fill="${L.shirt}"/>
     <path d="M-4 -28 L0 -21 L4 -28 Z" fill="#fff"/>
     <rect x="-16" y="-25" width="6" height="16" rx="3" fill="${L.shirt}"/><rect x="10" y="-25" width="6" height="16" rx="3" fill="${L.shirt}"/>
-    <g transform="translate(0 11)">${faceSVG(L)}
+    <g transform="translate(0 11)">${faceSVG(L)}${glasses ? `
       <rect x="-7.5" y="-49.5" width="6" height="4.6" rx="1.6" fill="none" stroke="#2b2118" stroke-width="1"/>
       <rect x="1.5" y="-49.5" width="6" height="4.6" rx="1.6" fill="none" stroke="#2b2118" stroke-width="1"/>
-      <line x1="-1.5" y1="-47.5" x2="1.5" y2="-47.5" stroke="#2b2118" stroke-width="1"/></g></g>`;
+      <line x1="-1.5" y1="-47.5" x2="1.5" y2="-47.5" stroke="#2b2118" stroke-width="1"/>` : ""}</g></g>`;
 }
 function walkerSVG(id) {
   const L = look(id);
@@ -390,21 +417,36 @@ function aldairOffice() {
   const [px, py] = iso(...AL, 10);
   return `<g data-id="aldair" id="st-aldair">
     ${box(2.1, 0.42, 10, 0.7, 0.1, 26, ...CHAIR)}${box(2.1, 0.62, 0, 0.7, 0.6, 10, ...CHAIR)}
-    <g transform="translate(${px.toFixed(1)} ${py.toFixed(1)})">${seatedFront(BOSS)}</g>
+    <g transform="translate(${px.toFixed(1)} ${py.toFixed(1)})">${seatedFront(BOSS, true)}</g>
     ${box(1.1, 1.6, 0, 2.8, 1.0, 20, "#6b4a30", "#5a3d27", "#4a321f")}
     ${box(2.95, 1.66, 20, 0.7, 0.08, 22, "#2b2b33", "#1d1d22", "#1d1d22")}
     ${box(1.9, 1.75, 20, 0.6, 0.35, 1.5, "#d8d4cc", "#bdb6aa", "#a9a296")}
     ${box(1.35, 2.45, 20, 0.75, 0.1, 6, "#d4af37", "#b8952b", "#9c7e22")}
     ${box(1.3, 1.75, 20, 0.15, 0.15, 7, "#fff", "#ddd", "#ccc")}</g>`;
 }
+const MSEAT = { jefe:[16.72,2.17], contenido:[12.87,1.02], portafolio:[14.07,1.02], prospeccion:[15.27,1.02],
+                propuestas:[12.87,3.22], mentor:[14.07,3.22], admin:[15.27,3.22] };
+function mtSprite(id, front) {
+  const [px, py] = iso(...MSEAT[id], 9);
+  return `<g class="mt" id="mt-${id}" style="display:none" transform="translate(${px.toFixed(1)} ${py.toFixed(1)})">${front ? seatedFront(look(id)) : seatedPerson(look(id))}</g>`;
+}
 function meetingRoom() {
   let s = "";
   for (const x of [12.6, 13.8, 15.0]) s += box(x, 0.8, 0, 0.55, 0.45, 9, ...CHAIR) + box(x, 0.72, 9, 0.55, 0.08, 15, ...CHAIR);
-  s += box(16.5, 1.9, 0, 0.45, 0.55, 9, ...CHAIR) + box(16.95, 1.9, 9, 0.08, 0.55, 15, ...CHAIR);
+  ["contenido", "portafolio", "prospeccion"].forEach(id => s += mtSprite(id, true));
+  s += box(16.5, 1.9, 0, 0.45, 0.55, 9, ...CHAIR) + mtSprite("jefe", true) + box(16.95, 1.9, 9, 0.08, 0.55, 15, ...CHAIR);
   s += box(12.2, 1.35, 0, 4.0, 1.5, 15, "#f3eee6", "#d8cfc0", "#c7bca9");
   s += box(13.0, 1.7, 15, 0.55, 0.38, 1.5, "#b8bcc4", "#9aa0a8", "#8a9098") + box(14.9, 2.2, 15, 0.4, 0.3, 1.2, "#fff", "#ddd", "#ccc");
-  for (const x of [12.6, 13.8, 15.0]) s += box(x, 3.0, 0, 0.55, 0.45, 9, ...CHAIR) + box(x, 3.45, 9, 0.55, 0.08, 15, ...CHAIR);
-  return s;
+  for (const x of [12.6, 13.8, 15.0]) s += box(x, 3.0, 0, 0.55, 0.45, 9, ...CHAIR);
+  ["propuestas", "mentor", "admin"].forEach(id => s += mtSprite(id, false));
+  for (const x of [12.6, 13.8, 15.0]) s += box(x, 3.45, 9, 0.55, 0.08, 15, ...CHAIR);
+  return `<g data-id="sala">${s}</g>`;
+}
+function roomSign() {
+  const [px, py] = iso(12.4, 4.5, 70);
+  return `<g id="roomSign" data-id="sala" transform="translate(${px.toFixed(1)} ${py.toFixed(1)})">
+    <rect id="roomSignR" x="-46" y="-11" width="92" height="21" rx="10.5" fill="#2f7d4f"/>
+    <text id="roomSignT" text-anchor="middle" y="3.8" font-size="10" font-weight="700" fill="#fff">● SALA LIBRE</text></g>`;
 }
 const sofa = () => box(0.25, 6.9, 0, 1.0, 3.0, 10, "#7a1f3d", "#651933", "#521429")
   + box(0.25, 6.9, 10, 0.3, 3.0, 16, "#8a2647", "#651933", "#521429")
@@ -509,7 +551,9 @@ function buildScene() {
   front.sort((p, q) => p.d - q.d).forEach(it => s += it.svg);
   s += `<g id="walkers">${agentsHere.map(a => walkerSVG(a.id)).join("")}</g>`;
   const layers = agentsHere.map(overlay).concat([tagAndBubble("aldair", "Aldair · Director", iso(...AL, 10))]);
-  s += layers.map(l => l[0]).join("") + layers.map(l => l[1]).join("");
+  s += Object.keys(MSEAT).map(id => { const [px, py] = iso(...MSEAT[id], 9);
+    return `<g id="mtsay-${id}" transform="translate(${px.toFixed(1)} ${(py - 62).toFixed(1)})"></g>`; }).join("");
+  s += layers.map(l => l[0]).join("") + roomSign() + layers.map(l => l[1]).join("");
   $("#scene").innerHTML = s;
   $("#scene").dataset.built = "1";
 
@@ -537,11 +581,12 @@ function svgBubble(kind, label, n) {
 }
 const sayTimers = {};
 function say(id, text, ms = 2200) {
-  const g = WALK[id] ? document.querySelector(`#wk-${id} .sayg`) : document.getElementById("say-" + id);
+  const g = MEET.in[id] ? document.getElementById("mtsay-" + id)
+    : WALK[id] ? document.querySelector(`#wk-${id} .sayg`) : document.getElementById("say-" + id);
   if (!g) return;
-  const w = Math.max(34, [...text].length * 7.5 + 18);
+  const long = [...text].length > 8, fs = long ? 11 : 12.5, w = Math.max(34, [...text].length * (long ? 6.1 : 7.5) + 20);
   g.innerHTML = `<g class="say"><rect x="${-w / 2}" y="-24" width="${w}" height="24" rx="12" fill="#fff" stroke="#e0d7c9"/>
-    <polygon points="-5,-1 5,-1 0,6" fill="#fff"/><text text-anchor="middle" y="-7.5" font-size="12.5" font-weight="600" fill="#1f1d1a">${esc(text)}</text></g>`;
+    <polygon points="-5,-1 5,-1 0,6" fill="#fff"/><text text-anchor="middle" y="-7.5" font-size="${fs}" font-weight="600" fill="#1f1d1a">${esc(text)}</text></g>`;
   clearTimeout(sayTimers[id]); sayTimers[id] = setTimeout(() => g.innerHTML = "", ms);
 }
 function setBubble(id, html) { const b = document.getElementById("bub-" + id); if (b && b.dataset.k !== html) { b.innerHTML = html; b.dataset.k = html; } }
@@ -557,7 +602,7 @@ function updateOffice() {
     st.classList.toggle("working", busy > 0);
     ov.classList.toggle("waiting", n > 0);
     setBubble(a.id, n ? svgBubble("ok", "⚠ Necesita tu OK", n) : busy ? svgBubble("work") : c.error ? svgBubble("err", "⚠ error") : "");
-    if ((busy || n) && WALK[a.id]) callBack(a.id);
+    if ((busy || n) && WALK[a.id] && !WALK[a.id].meeting && !WALK[a.id].leaving) callBack(a.id);
   });
   setBubble("aldair", ok ? svgBubble("boss", "📥 Por revisar", ok) : "");
   document.getElementById("ov-aldair")?.classList.toggle("waiting", ok > 0);
@@ -600,7 +645,7 @@ function startWalk(id) {
   document.getElementById("wk-" + id).style.display = "";
 }
 function callBack(id) {
-  const w = WALK[id]; if (!w || w.state === "back") return;
+  const w = WALK[id]; if (!w || w.state === "back" || w.meeting || w.leaving) return;
   const P = w.full, k = P.length - w.path.length;  // puntos ya recorridos
   w.path = (w.state === "stay" ? P.slice(0, k - 1) : P.slice(0, k)).reverse().concat([seat(id)]);
   w.state = "back"; w.speed = 3.4;
@@ -618,6 +663,7 @@ function tick(t) {
     const w = WALK[id], el = document.getElementById("wk-" + id);
     if (w.state === "stay") { el.classList.remove("moving", "back"); if (t > w.until) { w.state = "back"; w.path = w.back.slice(); } continue; }
     const tg = w.path[0];
+    if (!tg && w.meeting) { enterRoom(id); continue; }
     if (!tg) { if (w.state === "out") { w.state = "stay"; w.until = t + 4000 + Math.random() * 4000; say(id, w.say, 2800); } else sitDown(id); continue; }
     const dx = tg[0] - w.pos[0], dy = tg[1] - w.pos[1], dist = Math.hypot(dx, dy), stp = w.speed * dt;
     if (dist <= stp) { w.pos = [tg[0], tg[1]]; w.path.shift(); } else { w.pos = [w.pos[0] + dx / dist * stp, w.pos[1] + dy / dist * stp]; }
@@ -631,12 +677,222 @@ function tick(t) {
 requestAnimationFrame(tick);
 setInterval(() => {
   if (document.hidden || Object.keys(WALK).length >= 3) return;
-  const idle = agents.filter(a => LAYOUT[a.id] && !WALK[a.id] && !(a.counts.necesita_ok || a.counts.trabajando || a.counts.pendiente));
+  const inMeeting = meetingFocus()?.participants || [];
+  const idle = agents.filter(a => LAYOUT[a.id] && !WALK[a.id] && !MEET.in[a.id] && !inMeeting.includes(a.id)
+    && !(a.counts.necesita_ok || a.counts.trabajando || a.counts.pendiente));
   if (idle.length && Math.random() < 0.4) startWalk(idle[Math.floor(Math.random() * idle.length)].id);
 }, 2800);
 
+/* ---------- Reuniones: los agentes van a la sala de juntas ---------- */
+const MEET = { list: [], in: {}, playing: null, pending: null, pendingSince: 0, greeted: new Set(), played: new Set() };
+try { JSON.parse(localStorage.getItem("playedMeetings") || "[]").forEach(id => MEET.played.add(id)); } catch (e) {}
+const markPlayed = id => { MEET.played.add(id); try { localStorage.setItem("playedMeetings", JSON.stringify([...MEET.played].slice(-50))); } catch (e) {} };
+const DOOR = [11.0, 4.95], INSIDE = [11.0, 3.95];
+const liveMeeting = () => MEET.list.find(m => m.status === "en_curso");
+const meetingFocus = () => MEET.playing || MEET.pending || liveMeeting();
+
+function meetingPath(id, from, atDesk) {
+  if (atDesk) {
+    const [sx, sy] = from, ra = rowAisle(id), p = [[sx, Math.min(sy + 0.8, MAIN)], [sx, ra]];
+    if (ra === 4.95) return p.concat([DOOR, INSIDE]);
+    const vx = sx < 9.8 ? 5.3 : 16.0;
+    return p.concat([[vx, ra], [vx, 4.95], DOOR, INSIDE]);
+  }
+  const vx = from[0] < 9.8 ? 5.3 : 16.0;
+  return [[from[0], MAIN], [vx, MAIN], [vx, 4.95], DOOR, INSIDE];
+}
+function goToMeeting(id) {
+  if (MEET.in[id] || WALK[id]?.meeting || !LAYOUT[id]) return;
+  let from, path;
+  if (WALK[id]) { from = WALK[id].pos.slice(); path = meetingPath(id, from, false); }
+  else {
+    from = seat(id); path = meetingPath(id, from, true);
+    document.getElementById("st-" + id).classList.add("away");
+    const el = document.getElementById("wk-" + id), [px, py] = iso(...from);
+    el.setAttribute("transform", `translate(${px} ${py})`); el.style.display = "";
+  }
+  WALK[id] = { state: "out", pos: from, speed: 2.4, path, full: path, meeting: true };
+}
+function enterRoom(id) {
+  delete WALK[id];
+  document.getElementById("wk-" + id).style.display = "none";
+  const mt = document.getElementById("mt-" + id); if (mt) mt.style.display = "";
+  MEET.in[id] = true;
+}
+function leaveRoom(id, delay) {
+  setTimeout(() => {
+    if (!MEET.in[id] || meetingFocus()?.participants.includes(id)) return;
+    MEET.in[id] = false;
+    document.getElementById("mt-" + id).style.display = "none";
+    const path = meetingPath(id, seat(id), true).reverse().slice(1).concat([seat(id)]);
+    const el = document.getElementById("wk-" + id), [px, py] = iso(...INSIDE);
+    el.setAttribute("transform", `translate(${px} ${py})`); el.style.display = "";
+    WALK[id] = { state: "back", pos: INSIDE.slice(), speed: 1.8, path, full: path, leaving: true };
+  }, delay);
+}
+function syncMeeting() {
+  if (!$("#scene").dataset.built) return;
+  if (!MEET.pending && !MEET.playing) {
+    const fin = MEET.list.find(m => m.status === "terminada" && !MEET.played.has(m.id) && Date.now() - new Date(m.updated_at) < 5 * 60e3);
+    if (fin) { MEET.pending = fin; MEET.pendingSince = Date.now(); }
+  }
+  const focus = meetingFocus(), parts = focus ? focus.participants.filter(id => LAYOUT[id]) : [];
+  parts.forEach(goToMeeting);
+  Object.keys(MEET.in).forEach((id, i) => { if (MEET.in[id] && !parts.includes(id)) leaveRoom(id, 400 + i * 600); });
+  const all = parts.length && parts.every(id => MEET.in[id]);
+  const live = liveMeeting();
+  if (live && all && !MEET.greeted.has(live.id)) { MEET.greeted.add(live.id); say("jefe", "¡Empecemos! 📋", 2500); }
+  if (MEET.pending && !MEET.playing && (all || Date.now() - MEET.pendingSince > 25000)) startPlayback(MEET.pending);
+  // letrero de la sala
+  const next = MEET.list.filter(m => m.status === "programada").sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at))[0];
+  const busy = !!focus;
+  $("#roomSignR").setAttribute("fill", busy ? "#c0392b" : "#2f7d4f");
+  $("#roomSignT").textContent = busy ? "● EN REUNIÓN" : next && sameDay(next.scheduled_at) ? `● LIBRE · ${hhmm(next.scheduled_at)}` : "● SALA LIBRE";
+}
+function startPlayback(m) {
+  MEET.playing = m; MEET.pending = null; markPlayed(m.id);
+  const lines = m.transcript || []; let i = 0;
+  toast({ title: `📅 Reunión: ${m.title}`, body: "El equipo está conversando en la sala de juntas", action: { label: "Ver acta", fn: () => openMeetings(m.id) } });
+  (function step() {
+    if (MEET.playing !== m) return;
+    if (i >= lines.length) {
+      setTimeout(() => {
+        MEET.playing = null; syncMeeting();
+        toast({ title: "Reunión terminada ✅", body: "Revisa el acta y aprueba las tareas", action: { label: "Abrir", fn: () => openMeetings(m.id) } });
+      }, 2500);
+      return;
+    }
+    const l = lines[i++], t = [...l.texto];
+    say(l.agente, t.length > 40 ? t.slice(0, 38).join("") + "…" : l.texto, 3900);
+    setTimeout(step, 4100);
+  })();
+}
+setInterval(() => {  // murmullo mientras la reunión se procesa
+  const live = liveMeeting();
+  if (!live || MEET.playing || document.hidden) return;
+  const here = live.participants.filter(id => MEET.in[id]);
+  if (here.length) say(here[Math.floor(Math.random() * here.length)], ["🤔", "💡", "📊", "👍", "📝", "💬", "🙌"][Math.floor(Math.random() * 7)], 2200);
+}, 2600);
+const hhmm = iso => new Date(iso).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" });
+const sameDay = iso => new Date(iso).toDateString() === new Date().toDateString();
+function whenText(iso) {
+  const d = new Date(iso), today = new Date(), tom = new Date(); tom.setDate(today.getDate() + 1);
+  const day = d.toDateString() === today.toDateString() ? "Hoy" : d.toDateString() === tom.toDateString() ? "Mañana"
+    : d.toLocaleDateString("es-PE", { weekday: "short", day: "numeric", month: "short" });
+  return `${day} · ${hhmm(iso)}`;
+}
+
+/* ================= Panel de la sala de juntas ================= */
+let meetView = null, mSel = new Set(["todos"]), meetKey = "";
+const avs = ids => `<span class="avs">${ids.map(id => avatar(id, 22)).join("")}</span>`;
+function openMeetings(id = "panel") {
+  current = null; meetView = id; meetKey = "";
+  showDrawer(); renderMeetings(true);
+}
+function meetingCard(m) {
+  const tag = { programada: ["pendiente", "programada"], en_curso: ["necesita_ok", "en curso"], terminada: ["aprobado", "con acta"], error: ["error", "error"] }[m.status] || ["", m.status];
+  return `<div class="mcard" data-mid="${m.id}"><div class="mc-top"><b>${esc(m.title)}</b><span class="pill ${tag[0]}">${tag[1]}</span></div>
+    <div class="mc-bot"><span class="muted">📅 ${whenText(m.scheduled_at)}</span>${avs(m.participants)}</div></div>`;
+}
+function meetingList() {
+  const live = liveMeeting();
+  const up = MEET.list.filter(m => m.status === "programada").sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at));
+  const past = MEET.list.filter(m => ["terminada", "error"].includes(m.status));
+  return `${live ? `<div class="live" data-mid="${live.id}">🔴 <b>Reunión en curso:</b> ${esc(live.title)} <span class="sp"></span>Ver →</div>` : ""}
+    <div class="m-sec"><h4>Próximas</h4>${up.length ? up.map(meetingCard).join("") : `<div class="muted small">No hay reuniones programadas. Reserva una abajo o pídeselo a Sofía.</div>`}</div>
+    <div class="m-sec"><h4>Anteriores</h4>${past.length ? past.slice(0, 12).map(meetingCard).join("") : `<div class="muted small">Aún no hay actas.</div>`}</div>`;
+}
+function meetingDetail(m) {
+  let h = `<div class="m-detail"><h3>${esc(m.title)}</h3><div class="muted">📅 ${whenText(m.scheduled_at)}${m.created_by === "jefe" ? " · reservada por Sofía" : ""}</div>
+    <div class="m-parts">${m.participants.map(id => `<span class="mp">${avatar(id, 22)}${esc(agentOf(id).nombre)}</span>`).join("")}</div>
+    ${m.objective ? `<div class="m-obj">🎯 ${esc(m.objective)}</div>` : ""}</div>`;
+  if (m.status === "programada") h += `<div class="note">La reunión empieza sola a la hora indicada: el equipo irá caminando a la sala.</div>`;
+  if (m.status === "en_curso") h += `<div class="msg agent">${avs(m.participants)}<div class="bub typing"><i></i><i></i><i></i></div></div><div class="note">El equipo está reunido en la sala…</div>`;
+  if (m.status === "error") h += `<div class="note err">⚠ ${esc(m.error)}</div>`;
+  if (m.status === "terminada") {
+    h += m.transcript.map(l => `<div class="msg agent">${avatar(l.agente, 30)}<div class="bub"><div class="who-s">${esc(agentOf(l.agente).nombre)}</div>${esc(l.texto)}</div></div>`).join("");
+    if (m.summary) h += `<div class="acta"><h4>📝 Acta</h4><div class="md">${md(m.summary)}</div></div>`;
+    if (m.actions.length) h += `<div class="acta"><h4>✅ Acciones propuestas</h4>${m.actions.map((a, i) => `
+      <label class="act">${m.actions_done ? "" : `<input type="checkbox" data-i="${i}" checked>`}${avatar(a.agente, 26)}
+      <span><b>${esc(agentOf(a.agente).nombre)}</b><br>${esc(a.tarea)}</span></label>`).join("")}</div>`;
+  }
+  return h;
+}
+function scheduleForm() {
+  const d = new Date(); d.setHours(d.getHours() + 1, 0, 0, 0);
+  const local = new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
+  return `<div class="sched">
+    <input id="mTitle" placeholder="Título (ej. Reunión con todos)">
+    <textarea id="mObj" rows="1" placeholder="Objetivo (opcional): ¿qué deben decidir?"></textarea>
+    <div class="when"><label><input type="radio" name="when" value="now" checked> Ahora</label>
+      <label><input type="radio" name="when" value="later"> Programar</label><input type="datetime-local" id="mWhen" value="${local}"></div>
+    <div class="chips" id="mParts"></div>
+    <div class="d-actions"><button id="mBook">📅 Reservar sala</button><span class="sp"></span><span class="muted small">Reuniones de 45 min</span></div></div>`;
+}
+function renderParts() {
+  const el = $("#mParts"); if (!el) return;
+  el.innerHTML = `<button class="chip ${mSel.has("todos") ? "on" : ""}" data-p="todos">👥 Todos</button>`
+    + agents.map(a => `<button class="chip ${!mSel.has("todos") && mSel.has(a.id) ? "on" : ""}" data-p="${a.id}">${avatar(a.id, 22)}${esc(a.nombre)}</button>`).join("");
+  el.querySelectorAll(".chip").forEach(c => c.onclick = () => {
+    const p = c.dataset.p;
+    if (p === "todos") mSel = new Set(["todos"]);
+    else { mSel.delete("todos"); mSel.has(p) ? mSel.delete(p) : mSel.add(p); if (!mSel.size) mSel.add("todos"); }
+    renderParts();
+  });
+}
+function renderMeetings(full = false) {
+  if (!meetView) return;
+  const live = liveMeeting(), focus = meetingFocus();
+  const m = meetView === "panel" ? null : MEET.list.find(x => x.id === meetView);
+  const key = JSON.stringify([meetView, MEET.list.map(x => x.id + x.status + x.actions_done)]);
+  if (!full && key === meetKey) return;
+  meetKey = key;
+  $("#dHead").innerHTML = `<span class="av" style="width:44px;height:44px;background:#f3eee6;display:grid;place-items:center;font-size:22px">📅</span>
+    <div class="who"><b>Sala de juntas</b><span class="muted">${focus ? "En reunión ahora" : "Disponible"}</span></div>
+    <span class="pill ${focus ? "necesita_ok" : "aprobado"}">${focus ? "ocupada" : "libre"}</span><button class="x" title="Cerrar (Esc)">✕</button>`;
+  $("#dHead .x").onclick = closeDrawer;
+  $("#dBody").innerHTML = m ? meetingDetail(m) : meetingList();
+  $("#dBody").querySelectorAll("[data-mid]").forEach(el => el.onclick = () => { meetView = +el.dataset.mid; renderMeetings(true); });
+  if (m || full || !$("#mBook")) {
+    $("#dFoot").innerHTML = m ? `<div class="d-actions"><button class="ghost" id="backBtn">← Sala</button><span class="sp"></span>
+        ${m.status === "programada" ? `<button class="ghost" id="cancelM">Cancelar reunión</button>` : ""}
+        ${m.status === "terminada" && m.actions.length ? (m.actions_done ? `<span class="done-banner">✓ Tareas creadas</span>` : `<button class="ok" id="mkTasks">✓ Crear tareas seleccionadas</button>`) : ""}</div>`
+      : scheduleForm();
+    renderParts();
+  }
+  $("#backBtn")?.addEventListener("click", () => { meetView = "panel"; renderMeetings(true); });
+  $("#cancelM")?.addEventListener("click", () => act(() => api(`/api/meetings/${m.id}/cancel`, { method: "POST" }), () => { meetView = "panel"; }));
+  $("#mkTasks")?.addEventListener("click", e => {
+    const idx = [...document.querySelectorAll(".act input:checked")].map(i => +i.dataset.i);
+    if (!idx.length) return toast({ title: "Elige al menos una acción" });
+    act(() => api(`/api/meetings/${m.id}/actions`, { method: "POST", body: JSON.stringify({ indices: idx }) }), () => {
+      confetti(e.target); toast({ title: `${idx.length} tareas encargadas`, body: "El equipo ya está trabajando en ellas" });
+    });
+  });
+  $("#mObj")?.addEventListener("input", e => grow(e.target));
+  $("#mBook")?.addEventListener("click", async () => {
+    const title = $("#mTitle").value.trim() || "Reunión de equipo";
+    const later = document.querySelector('input[name="when"]:checked').value === "later";
+    const body = { title, objective: $("#mObj").value.trim() || null, participants: [...mSel],
+      start: later ? new Date($("#mWhen").value).toISOString() : null };
+    try {
+      const nm = await api("/api/meetings", { method: "POST", body: JSON.stringify(body) });
+      toast({ title: later ? "Sala reservada 📅" : "¡Reunión en marcha!", body: `${nm.title} · ${whenText(nm.scheduled_at)}` });
+      meetView = nm.id; mSel = new Set(["todos"]); await refresh(); renderMeetings(true);
+    } catch (e) { toast({ title: "La sala no está disponible", body: e.message }); }
+  });
+}
+
 /* ---------- Ficha al pasar el mouse ---------- */
 function showTip(id, e) {
+  if (id === "sala") {
+    const f = meetingFocus(), up = MEET.list.filter(m => m.status === "programada").sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at));
+    $("#tip").innerHTML = `<div class="t-h"><span style="font-size:26px">📅</span><div><b>Sala de juntas</b><span class="t-s">${f ? "🔴 En reunión" : "🟢 Libre"}</span></div></div>
+      ${f ? `<div class="t-task">${esc(f.title)}</div>` : ""}
+      ${up.slice(0, 3).map(m => `<div class="t-task">${whenText(m.scheduled_at)} · ${esc(m.title)}</div>`).join("") || (f ? "" : "<div>Sin reuniones programadas</div>")}
+      <div class="t-hint">Clic para ver la agenda o reservar</div>`;
+    return placeTip(e);
+  }
   if (id === "aldair") {
     const pend = tasks.filter(t => t.status === "necesita_ok");
     $("#tip").innerHTML = `<div class="t-h"><span class="av" style="width:38px;height:38px;background:${BOSS.bg}"><svg viewBox="-17 -66 34 34">
@@ -665,6 +921,7 @@ function placeTip(e) {
 
 async function clickAgent(id) {
   $("#tip").hidden = true;
+  if (id === "sala") { const f = meetingFocus(); return openMeetings(f ? f.id : "panel"); }
   if (id === "aldair") {
     const first = tasks.find(t => t.status === "necesita_ok");
     if (first) return openTask(first.id);
@@ -679,7 +936,7 @@ async function clickAgent(id) {
 
 /* ================= Composer ================= */
 const SUGG = {
-  jefe: ["¿Qué tengo pendiente hoy?", "Organiza mi semana para conseguir mi primer cliente", "¿Qué debería priorizar esta semana?"],
+  jefe: ["¿Qué tengo pendiente hoy?", "Agenda una reunión con todos mañana a las 10", "¿La sala de juntas está libre hoy?", "Organiza mi semana para conseguir mi primer cliente"],
   contenido: ["Prepárame 3 hooks para vender automatización a restaurantes", "Guion de TikTok: antes y después de automatizar un reporte", "Post de LinkedIn presentando mis servicios"],
   portafolio: ["Caso de estudio de un sistema de trámites en Flask", "Texto para la sección 'Sobre mí' de mi web"],
   prospeccion: ["Mensajes de primer contacto para clínicas dentales", "¿Qué nichos en Lima necesitan automatización?"],
@@ -727,7 +984,7 @@ function renderInbox() {
   const list = tasks.filter(TABS.find(t => t[0] === tab)[2]);
   $("#tasks").innerHTML = list.length ? list.map(t => { const a = agentOf(t.agent);
     return `<div class="task" data-id="${t.id}">${avatar(t.agent, 34)}<div class="tb">
-      <div class="tm"><span>${esc(a.nombre)}${t.source === "cron" ? " · 🔁 rutina" : ""}</span><span>${ago(t.updated_at || t.created_at)}</span></div>
+      <div class="tm"><span>${esc(a.nombre)}${t.source === "cron" ? " · 🔁 rutina" : t.source === "reunion" ? " · 📅 reunión" : ""}</span><span>${ago(t.updated_at || t.created_at)}</span></div>
       <div class="tt">${esc(t.title)}</div><span class="pill ${t.status}">${STATES[t.status] || t.status}</span></div></div>`; }).join("")
     : `<div class="empty"><div class="big">${tab === "necesita_ok" ? "🎉" : "📭"}</div>${tab === "necesita_ok" ? "Nada esperando tu OK" : "Nada por aquí"}</div>`;
   $("#tasks").querySelectorAll(".task").forEach(el => el.onclick = () => openTask(+el.dataset.id));
@@ -743,18 +1000,21 @@ function renderBoard() {
 }
 
 /* ================= Panel de respuesta (drawer) ================= */
-async function openTask(id) {
-  current = id; editMode = false; currentKey = "";
+function showDrawer() {
   document.body.classList.add("drawer-open");
   $("#drawerBg").hidden = false; $("#drawer").classList.add("open"); $("#drawer").setAttribute("aria-hidden", "false");
+}
+async function openTask(id) {
+  current = id; meetView = null; editMode = false; currentKey = "";
+  showDrawer();
   await loadCurrent();
 }
 function closeDrawer() {
-  current = null; document.body.classList.remove("drawer-open"); $("#drawer").classList.remove("open"); $("#drawer").setAttribute("aria-hidden", "true");
-  setTimeout(() => { if (!current) $("#drawerBg").hidden = true; }, 250);
+  current = null; meetView = null; document.body.classList.remove("drawer-open"); $("#drawer").classList.remove("open"); $("#drawer").setAttribute("aria-hidden", "true");
+  setTimeout(() => { if (!current && !meetView) $("#drawerBg").hidden = true; }, 250);
 }
 $("#drawerBg").onclick = closeDrawer;
-document.addEventListener("keydown", e => { if (e.key === "Escape" && current) closeDrawer(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && (current || meetView)) closeDrawer(); });
 
 async function loadCurrent() {
   if (!current) return;
@@ -852,24 +1112,33 @@ function detectChanges() {
     if (t.status === "error" && before && before !== "error") toast({ id: t.agent, title: `${agentOf(t.agent).nombre} tuvo un problema`, body: t.error || t.title, action: { label: "Ver", fn: () => openTask(t.id) } });
   });
   prevStatus = now;
+  const mnow = Object.fromEntries(MEET.list.map(m => [m.id, m.status]));
+  if (prevMeet) MEET.list.forEach(m => {
+    if (m.status === "en_curso" && prevMeet[m.id] !== "en_curso")
+      toast({ title: `📅 Empieza: ${m.title}`, body: "El equipo va a la sala de juntas", action: { label: "Ver", fn: () => openMeetings(m.id) } });
+  });
+  prevMeet = mnow;
 }
+let prevMeet = null;
 
 /* ================= Ciclo principal ================= */
 async function refresh() {
   try {
-    [agents, tasks] = await Promise.all([api("/api/agents"), api("/api/tasks?limit=150")]);
+    [agents, tasks, MEET.list] = await Promise.all([api("/api/agents"), api("/api/tasks?limit=150"), api("/api/meetings")]);
     const pend = agents.reduce((n, a) => n + (a.counts.necesita_ok || 0), 0);
     $("#pendBadge").hidden = !pend; $("#pendBadge").textContent = `${pend} por aprobar`;
     document.title = (pend ? `(${pend}) ` : "") + "Mi oficina de agentes";
     if (!$("#toChip").innerHTML) setTarget(target); else renderChips();
-    updateOffice(); renderInbox(); renderBoard(); detectChanges();
+    updateOffice(); renderInbox(); renderBoard(); detectChanges(); syncMeeting();
     if (current) await loadCurrent();
+    if (meetView) renderMeetings();
   } catch (e) { console.error(e); }
 }
 document.querySelectorAll(".views button").forEach(b => b.onclick = () => {
   document.querySelectorAll(".views button").forEach(x => x.classList.remove("on")); b.classList.add("on");
   $("#officeView").hidden = b.dataset.v !== "office"; $("#boardView").hidden = b.dataset.v !== "board";
 });
+$("#meetBtn").onclick = () => openMeetings("panel");
 $("#jobBtn").onclick = async () => {
   const j = $("#jobSel").value, t = await api(`/api/jobs/${j}`, { method: "POST" });
   say(t.agent, "¡En eso! 🔁"); toast({ id: t.agent, title: `Rutina lanzada: ${t.title}` }); refresh();
@@ -879,7 +1148,7 @@ api("/api/jobs").then(js => $("#jobSel").innerHTML = js.map(j => `<option value=
 let timer;
 async function loop() {
   await refresh(); applyDaylight();
-  const busy = tasks.some(t => OPEN.includes(t.status));
+  const busy = tasks.some(t => OPEN.includes(t.status)) || !!liveMeeting();
   timer = setTimeout(loop, document.hidden ? 15000 : busy ? 2500 : 6000);
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { clearTimeout(timer); loop(); } });

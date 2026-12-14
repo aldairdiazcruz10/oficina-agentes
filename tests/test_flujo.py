@@ -46,3 +46,34 @@ def test_password():
             assert c.get("/health").status_code == 200
     finally:
         m.DASHBOARD_PASSWORD = ""
+
+
+def test_reuniones():
+    from datetime import datetime, timedelta, timezone
+
+    from app.meetings import handle_sofia_tool
+
+    with TestClient(app) as c:
+        # reunión ahora con todos: empieza, se simula y deja acta + acciones
+        m = c.post("/api/meetings", json={"title": "Reunión con todos", "participants": ["todos"]}).json()
+        assert len(m["participants"]) == 7
+        m = c.get(f"/api/meetings/{m['id']}").json()
+        assert m["status"] == "terminada" and m["transcript"] and m["actions"]
+
+        # la sala está ocupada en ese horario si la reunión siguiera programada
+        futuro = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+        r1 = c.post("/api/meetings", json={"title": "A", "start": futuro})
+        r2 = c.post("/api/meetings", json={"title": "B", "start": futuro})
+        assert r1.status_code == 201 and r2.status_code == 409
+
+        # acciones -> tareas (una sola vez)
+        tareas = c.post(f"/api/meetings/{m['id']}/actions", json={}).json()
+        assert tareas and all(t["source"] == "reunion" for t in tareas)
+        assert c.post(f"/api/meetings/{m['id']}/actions", json={}).status_code == 409
+
+        # herramientas de Sofía
+        assert "Reservada" in handle_sofia_tool("reservar_sala", {"titulo": "Plan semanal", "inicio": "2030-01-07T10:00:00-05:00", "participantes": ["contenido"]})
+        assert "ocupada" in handle_sofia_tool("reservar_sala", {"titulo": "Choque", "inicio": "2030-01-07T10:15:00-05:00"})
+        assert "Plan semanal" in handle_sofia_tool("ver_agenda_sala", {})
+        cancel = c.post(f"/api/meetings/{r1.json()['id']}/cancel")
+        assert cancel.json()["status"] == "cancelada"

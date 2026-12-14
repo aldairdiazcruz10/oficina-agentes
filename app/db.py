@@ -53,5 +53,50 @@ class Task(Base):
         }
 
 
+# Reuniones: programada -> en_curso -> terminada  (o cancelada / error)
+class Meeting(Base):
+    __tablename__ = "meetings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    objective: Mapped[str] = mapped_column(Text, default="")
+    scheduled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    participants: Mapped[str] = mapped_column(String(300))  # ids separados por coma
+    status: Mapped[str] = mapped_column(String(20), default="programada", index=True)
+    transcript: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON [{agente, texto}]
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    actions: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON [{agente, tarea}]
+    actions_done: Mapped[bool] = mapped_column(default=False)
+    created_by: Mapped[str] = mapped_column(String(40), default="aldair")
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+    def to_dict(self) -> dict:
+        import json
+
+        def iso(dt):
+            if dt is None:
+                return None
+            return (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).isoformat()
+
+        return {
+            "id": self.id,
+            "title": self.title,
+            "objective": self.objective,
+            "scheduled_at": iso(self.scheduled_at),
+            "participants": [p for p in self.participants.split(",") if p],
+            "status": self.status,
+            "transcript": json.loads(self.transcript) if self.transcript else [],
+            "summary": self.summary,
+            "actions": json.loads(self.actions) if self.actions else [],
+            "actions_done": self.actions_done,
+            "created_by": self.created_by,
+            "error": self.error,
+            "created_at": iso(self.created_at),
+            "updated_at": iso(self.updated_at),
+        }
+
+
 def init_db() -> None:
     Base.metadata.create_all(engine)
