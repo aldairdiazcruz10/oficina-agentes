@@ -5,7 +5,12 @@ _client = None
 
 def complete(system: str, messages: list[dict]) -> str:
     if MOCK_LLM:
-        return f"[MOCK] Borrador de prueba para:\n{messages[-1]['content'][:300]}"
+        import os
+        import time
+        time.sleep(float(os.getenv("MOCK_DELAY", "0")))
+        return (f"## Borrador de prueba\n\n**Encargo:** {messages[-1]['content'][:300]}\n\n"
+                "1. **Hook 1:** ¿Sigues anotando pedidos a mano?\n2. **Hook 2:** Tu restaurante pierde 2 horas al día en esto\n"
+                "3. **Hook 3:** Automaticé el cierre de caja de un restaurante\n\n> [MOCK] Respuesta simulada, sin llamar a la API.")
 
     global _client
     if _client is None:

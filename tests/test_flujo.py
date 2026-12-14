@@ -18,7 +18,7 @@ def test_flujo_completo():
         # crear tarea -> el agente la ejecuta -> espera mi OK
         t = c.post("/api/tasks", json={"agent": "contenido", "instructions": "3 hooks para restaurantes"}).json()
         t = c.get(f"/api/tasks/{t['id']}").json()
-        assert t["status"] == "necesita_ok" and t["output"].startswith("[MOCK]")
+        assert t["status"] == "necesita_ok" and "[MOCK]" in t["output"]
 
         # pedir cambios -> vuelve a necesitar OK
         t = c.post(f"/api/tasks/{t['id']}/revise", json={"feedback": "más corto"}).json()
