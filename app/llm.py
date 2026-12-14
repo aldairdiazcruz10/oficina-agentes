@@ -9,6 +9,12 @@ def complete(system: str, messages: list[dict]) -> str:
 
     global _client
     if _client is None:
+        import os
+        if not os.getenv("ANTHROPIC_API_KEY"):
+            raise RuntimeError(
+                "Falta ANTHROPIC_API_KEY. Agrégala en Render → Environment "
+                "(o en tu .env en local) y luego pulsa Reintentar."
+            )
         import anthropic
         _client = anthropic.Anthropic()  # lee ANTHROPIC_API_KEY del entorno
 
