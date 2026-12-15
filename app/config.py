@@ -26,5 +26,19 @@ WEB_ACCESS = os.getenv("WEB_ACCESS", "1") == "1"      # búsqueda y lectura web 
 
 
 def load_brand() -> dict:
+    """Perfil de marca: marca.yaml + lo que Aldair edite en el panel (⚙️ Perfil y tarifas)."""
     with open(BASE_DIR / "config" / "marca.yaml", encoding="utf-8") as f:
-        return yaml.safe_load(f) or {}
+        brand = yaml.safe_load(f) or {}
+    try:
+        from .db import get_setting  # import tardío: db importa config
+        if get_setting("marca").strip():
+            brand["nombre"] = get_setting("marca").strip()
+        if get_setting("servicios").strip():
+            brand["servicios"] = [x.strip("-• ").strip() for x in get_setting("servicios").splitlines() if x.strip()]
+        if get_setting("publico").strip():
+            brand["publico_objetivo"] = get_setting("publico").strip()
+        if get_setting("tarifas").strip():
+            brand["tarifas"] = get_setting("tarifas").strip()
+    except Exception:  # noqa: BLE001  (p. ej. tablas aún no creadas)
+        pass
+    return brand

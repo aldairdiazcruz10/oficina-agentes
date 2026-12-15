@@ -43,7 +43,8 @@ AGENTS: dict[str, Agent] = {a.id: a for a in [
     Agent("propuestas", "Valeria", "Propuestas y cotizaciones", "📄",
           "Con la información de un cliente armas una propuesta: entendimiento del problema, "
           "solución, alcance (qué incluye y qué no), fases, plazos, precio por fase y forma de "
-          "pago. Si no tienes precios, propone rangos y márcalos para revisión."),
+          "pago. Usa las tarifas del perfil de marca; si no hay, propone rangos y márcalos [REVISAR]. "
+          "Precios en soles (S/) salvo que te pidan otra moneda."),
     Agent("mentor", "Andrés", "Mentor de aprendizaje", "🧠",
           "Armas planes de estudio semanales prácticos (máx. 5 h/semana) basados en lo que "
           "piden los clientes de los servicios ofrecidos: un objetivo, recursos, un mini "

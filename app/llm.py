@@ -76,6 +76,16 @@ def complete_with_tools(system: str, messages: list[dict], tools: list[dict],
     """Conversación con herramientas: ejecuta las nuestras (client tools) y deja que la API ejecute
     las suyas (búsqueda/lectura web) hasta que el modelo responda en texto."""
     if MOCK_LLM:
+        last = messages[-1]["content"] if isinstance(messages[-1]["content"], str) else ""
+        names = {t.get("name") for t in tools}
+        if "#registrar" in last and "registrar_cotizacion" in names:
+            handle("registrar_cotizacion", {"titulo": "Cotización de prueba", "resumen_requisitos": "Web con reservas",
+                                            "cotizacion": "| Fase | Precio |\n|---|---|\n| 1 | S/ 1,500 |",
+                                            "email_cliente": "cliente@ejemplo.com", "correo_al_cliente": "Hola, adjunto la cotización."})
+            return "¡Gracias! Aldair revisará la cotización y te la enviará por correo."
+        if "#entregar" in last and "entregar_borrador" in names:
+            handle("entregar_borrador", {"titulo": "Borrador desde el chat", "contenido": "## Cotización\n- Fase 1: S/ 1,500"})
+            return "Listo, te lo dejé en tu bandeja para tu OK."
         return _mock(messages)
     client, msgs, paused = _get_client(), list(messages), []
     for _ in range(max_rounds):

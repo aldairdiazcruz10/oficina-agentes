@@ -31,10 +31,13 @@ app = FastAPI(title="Agencia de agentes", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
+PUBLIC_PATHS = ("/health", "/cotizar", "/api/public/", "/static/vendor/")  # sin contraseña: chat público para clientes
+
+
 @app.middleware("http")
 async def basic_auth(request: Request, call_next):
     """Protege todo con una contraseña (HTTP Basic) si DASHBOARD_PASSWORD está definida."""
-    if DASHBOARD_PASSWORD and request.url.path != "/health":
+    if DASHBOARD_PASSWORD and not request.url.path.startswith(PUBLIC_PATHS):
         ok = False
         header = request.headers.get("authorization", "")
         if header.startswith("Basic "):
@@ -337,3 +340,205 @@ def google_disconnect():
     from . import google
     google.disconnect()
     return google.status()
+
+
+# ---------- Perfil y tarifas ----------
+SETTING_KEYS = ("marca", "servicios", "publico", "tarifas", "chat_publico", "mostrar_rangos")
+
+
+@app.get("/api/settings")
+def get_settings():
+    from .db import get_setting
+    return {k: get_setting(k) for k in SETTING_KEYS}
+
+
+@app.put("/api/settings")
+def put_settings(body: dict):
+    from .db import set_setting
+    for k, v in body.items():
+        if k in SETTING_KEYS:
+            set_setting(k, str(v)[:8000])
+    return get_settings()
+
+
+# ---------- Chats internos ----------
+class NewChat(BaseModel):
+    agent: str
+    content: str
+
+
+class ChatMsg(BaseModel):
+    content: str
+
+
+def _chat_dict(s, conv, with_messages=False):
+    from .db import Message
+    d = conv.to_dict()
+    last = s.scalars(select(Message).where(Message.conversation_id == conv.id).order_by(Message.id.desc()).limit(1)).first()
+    d["last"] = last.content[:140] if last else ""
+    d["count"] = s.scalar(select(func.count()).select_from(Message).where(Message.conversation_id == conv.id))
+    if with_messages:
+        d["messages"] = [m.to_dict() for m in s.scalars(select(Message).where(Message.conversation_id == conv.id).order_by(Message.id))]
+    return d
+
+
+@app.get("/api/chats")
+def list_chats(kind: str | None = None):
+    from .db import Conversation
+    with SessionLocal() as s:
+        q = select(Conversation).order_by(Conversation.updated_at.desc()).limit(60)
+        if kind:
+            q = q.where(Conversation.kind == kind)
+        return [_chat_dict(s, c) for c in s.scalars(q)]
+
+
+@app.get("/api/chats/{conv_id}")
+def get_chat(conv_id: int):
+    from .db import Conversation
+    with SessionLocal() as s:
+        c = s.get(Conversation, conv_id)
+        if c is None:
+            raise HTTPException(404, "Chat no encontrado")
+        return _chat_dict(s, c, True)
+
+
+@app.post("/api/chats", status_code=201)
+def new_chat(body: NewChat, bg: BackgroundTasks):
+    from .chats import add_user_message, run_chat
+    from .db import Conversation
+    if body.agent not in AGENTS or not body.content.strip():
+        raise HTTPException(400, "Elige un agente y escribe un mensaje")
+    with SessionLocal() as s:
+        c = Conversation(agent=body.agent, kind="interno", title=body.content.strip().splitlines()[0][:80])
+        s.add(c)
+        s.commit()
+        cid = c.id
+    add_user_message(cid, body.content.strip()[:8000])
+    bg.add_task(run_chat, cid)
+    return get_chat(cid)
+
+
+@app.post("/api/chats/{conv_id}/messages", status_code=201)
+def chat_message(conv_id: int, body: ChatMsg, bg: BackgroundTasks):
+    from .chats import add_user_message, run_chat
+    if not body.content.strip():
+        raise HTTPException(400, "Mensaje vacío")
+    if not add_user_message(conv_id, body.content.strip()[:8000]):
+        raise HTTPException(409, "El agente todavía está respondiendo")
+    bg.add_task(run_chat, conv_id)
+    return get_chat(conv_id)
+
+
+# ---------- Chat público para clientes (/cotizar) ----------
+import hashlib  # noqa: E402
+import os  # noqa: E402
+from datetime import timedelta  # noqa: E402
+
+PUBLIC_DAILY_LIMIT = int(os.getenv("PUBLIC_DAILY_LIMIT", "200"))  # respuestas por día en total
+MAX_CHATS_PER_IP = 5
+MAX_MSGS_PER_CHAT = 30
+
+
+class PublicStart(BaseModel):
+    name: str
+    contact: str
+    content: str
+
+
+def _public_on() -> bool:
+    from .db import get_setting
+    return get_setting("chat_publico") == "1"
+
+
+def _ip_hash(request: Request) -> str:
+    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[0].strip()
+    return hashlib.sha256((ip + (DASHBOARD_PASSWORD or "sal")).encode()).hexdigest()
+
+
+def _public_guard(s):
+    from .db import Conversation, Message
+    if not _public_on():
+        raise HTTPException(403, "El chat no está disponible en este momento.")
+    today = now() - timedelta(days=1)
+    n = s.scalar(select(func.count()).select_from(Message).join(Conversation, Conversation.id == Message.conversation_id)
+                 .where(Conversation.kind == "cliente", Message.role == "assistant", Message.created_at >= today))
+    if n >= PUBLIC_DAILY_LIMIT:
+        raise HTTPException(429, "Estamos recibiendo muchas consultas. Escríbenos más tarde, por favor.")
+
+
+def _public_view(s, conv):
+    from .db import Message
+    msgs = s.scalars(select(Message).where(Message.conversation_id == conv.id, Message.role.in_(["user", "assistant"])).order_by(Message.id))
+    return {"busy": conv.busy, "messages": [{"role": m.role, "content": m.content, "created_at": m.to_dict()["created_at"]} for m in msgs]}
+
+
+@app.get("/cotizar")
+def cotizar_page():
+    return FileResponse(STATIC / "cotizar.html")
+
+
+@app.get("/api/public/info")
+def public_info():
+    from .config import load_brand
+    b = load_brand()
+    return {"enabled": _public_on(), "marca": b.get("nombre", ""), "jefe": b.get("jefe", "")}
+
+
+@app.post("/api/public/chats", status_code=201)
+def public_start(body: PublicStart, request: Request, bg: BackgroundTasks):
+    from .chats import add_user_message, run_chat
+    from .db import Conversation
+    name, contact, content = body.name.strip()[:120], body.contact.strip()[:200], body.content.strip()[:1500]
+    if not (name and contact and content):
+        raise HTTPException(400, "Completa tu nombre, tu contacto y tu consulta.")
+    iph = _ip_hash(request)
+    with SessionLocal() as s:
+        _public_guard(s)
+        recent = s.scalar(select(func.count()).select_from(Conversation).where(
+            Conversation.ip_hash == iph, Conversation.created_at >= now() - timedelta(days=1)))
+        if recent >= MAX_CHATS_PER_IP:
+            raise HTTPException(429, "Ya iniciaste varias consultas hoy. Te responderemos pronto.")
+        token = secrets.token_urlsafe(24)
+        c = Conversation(agent="propuestas", kind="cliente", title=content.splitlines()[0][:80], client_name=name,
+                         client_contact=contact, token=token, ip_hash=iph)
+        s.add(c)
+        s.commit()
+        cid = c.id
+    add_user_message(cid, f"Hola, soy {name} (contacto: {contact}). {content}")
+    bg.add_task(run_chat, cid)
+    return {"token": token}
+
+
+def _by_token(s, token: str):
+    from .db import Conversation
+    c = s.scalars(select(Conversation).where(Conversation.token == token, Conversation.kind == "cliente")).first()
+    if c is None:
+        raise HTTPException(404, "Conversación no encontrada")
+    return c
+
+
+@app.get("/api/public/chats/{token}")
+def public_get(token: str):
+    with SessionLocal() as s:
+        return _public_view(s, _by_token(s, token))
+
+
+@app.post("/api/public/chats/{token}/messages", status_code=201)
+def public_message(token: str, body: ChatMsg, bg: BackgroundTasks):
+    from .chats import add_user_message, run_chat
+    from .db import Message
+    content = body.content.strip()[:1500]
+    if not content:
+        raise HTTPException(400, "Mensaje vacío")
+    with SessionLocal() as s:
+        _public_guard(s)
+        c = _by_token(s, token)
+        n = s.scalar(select(func.count()).select_from(Message).where(Message.conversation_id == c.id, Message.role == "user"))
+        if n >= MAX_MSGS_PER_CHAT:
+            raise HTTPException(429, "Llegamos al límite de esta conversación. Aldair te contactará directamente.")
+        cid = c.id
+    if not add_user_message(cid, content):
+        raise HTTPException(409, "Un momento, Valeria está respondiendo…")
+    bg.add_task(run_chat, cid)
+    with SessionLocal() as s:
+        return _public_view(s, _by_token(s, token))

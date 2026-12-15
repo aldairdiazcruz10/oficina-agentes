@@ -185,3 +185,42 @@ def test_web_pause_y_fuentes(monkeypatch):
     assert "canal oficial" in out and "[Contáctanos | Claro Perú](https://www.claro.com.pe/contacto)" in out
     assert enviados[1][-1]["role"] == "assistant"            # pause_turn: se reenvía el turno pausado
     assert enviados[2][-1]["content"][0]["type"] == "tool_result"
+
+
+def test_chats_interno_y_publico():
+    with TestClient(app) as c:
+        # tarifas y marca desde el panel
+        c.put("/api/settings", json={"marca": "Bubitec", "tarifas": "Web básica desde S/ 1,500", "chat_publico": "0"})
+        from app.config import load_brand
+        assert load_brand()["nombre"] == "Bubitec" and "1,500" in load_brand()["tarifas"]
+
+        # chat interno con Valeria: conversa y luego entrega el borrador
+        ch = c.post("/api/chats", json={"agent": "propuestas", "content": "Hola Valeria, cotiza una web"}).json()
+        ch = c.get(f"/api/chats/{ch['id']}").json()
+        assert [m["role"] for m in ch["messages"]] == ["user", "assistant"] and not ch["busy"]
+        ch = c.post(f"/api/chats/{ch['id']}/messages", json={"content": "Perfecto #entregar"}).json()
+        ch = c.get(f"/api/chats/{ch['id']}").json()
+        t = c.get(f"/api/tasks/{ch['task_id']}").json()
+        assert t["status"] == "necesita_ok" and t["source"] == "chat" and "Cotización" in t["output"]
+
+        # chat público apagado -> 403; encendido -> funciona y deja la cotización para aprobar
+        assert c.post("/api/public/chats", json={"name": "Ana", "contact": "ana@x.com", "content": "Quiero una web"}).status_code == 403
+        c.put("/api/settings", json={"chat_publico": "1"})
+        assert c.get("/api/public/info").json() == {"enabled": True, "marca": "Bubitec", "jefe": "Aldair"}
+        tok = c.post("/api/public/chats", json={"name": "Ana", "contact": "ana@x.com", "content": "Quiero una web"}).json()["token"]
+        v = c.post(f"/api/public/chats/{tok}/messages", json={"content": "Tengo una clínica #registrar"}).json()
+        v = c.get(f"/api/public/chats/{tok}").json()
+        assert v["messages"][-1]["role"] == "assistant" and "Aldair revisará" in v["messages"][-1]["content"]
+        cliente = c.get("/api/chats?kind=cliente").json()[0]
+        t = c.get(f"/api/tasks/{cliente['task_id']}").json()
+        assert t["source"] == "cliente" and t["proposals"][0]["para"] == "cliente@ejemplo.com"
+
+        # el chat público no necesita contraseña, el panel sí
+        import app.main as m
+        m.DASHBOARD_PASSWORD = "secreta"
+        try:
+            assert c.get("/api/public/info").status_code == 200
+            assert c.get("/api/chats").status_code == 401
+        finally:
+            m.DASHBOARD_PASSWORD = ""
+        c.put("/api/settings", json={"chat_publico": "0", "marca": "", "tarifas": ""})

@@ -211,6 +211,16 @@
   .mailpre { white-space:pre-wrap; font-family:inherit; background:var(--soft); padding:10px; border-radius:8px; margin:6px 0 0; font-size:13px; }
   .ok-t { color:var(--ok); } .err-t { color:var(--warn); }
 
+  /* Chats y perfil */
+  .ok-live { background:#e5f3ea; color:var(--ok); }
+  .lbl { font-weight:600; font-size:13px; margin-top:6px; }
+  .btnlink { text-decoration:none; display:inline-flex; align-items:center; border-radius:10px; padding:6px 10px; font-size:13px; background:#efe9df; color:var(--ink); }
+  .switch { position:relative; width:44px; height:24px; flex:none; }
+  .switch input { opacity:0; width:0; height:0; }
+  .switch span { position:absolute; inset:0; background:#d8d0c2; border-radius:999px; cursor:pointer; transition:.2s; }
+  .switch span::before { content:""; position:absolute; width:18px; height:18px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.2s; }
+  .switch input:checked + span { background:var(--ok); } .switch input:checked + span::before { transform:translateX(20px); }
+
   /* Toasts */
   body.drawer-open #toasts { right:calc(min(620px,100vw) + 20px); }
   #toasts { position:fixed; right:20px; transition:right .28s; bottom:20px; z-index:60; display:flex; flex-direction:column; gap:10px; align-items:flex-end; }
@@ -232,8 +242,10 @@
   </div>
   <div class="hdr-right">
     <span id="clock" class="muted"></span>
+    <button class="ghost sm" id="chatsBtn">💬 Chats</button>
     <button class="ghost sm" id="meetBtn">📅 Reuniones</button>
     <button class="ghost sm" id="connBtn">🔌 Conexiones</button>
+    <button class="ghost sm" id="setBtn">⚙️ Perfil y tarifas</button>
     <select id="jobSel" title="Rutinas"></select>
     <button class="ghost sm" id="jobBtn">▶ Lanzar rutina</button>
   </div>
@@ -252,7 +264,8 @@
       <div class="compose-row">
         <div class="to" id="toChip"></div>
         <textarea id="instr" rows="1" placeholder="Escribe un encargo… (Enter para enviar, Shift+Enter para salto de línea)"></textarea>
-        <button id="sendBtn" class="send">Enviar ➤</button>
+        <button id="chatBtn" class="send ghost" title="Conversar de ida y vuelta">💬 Chatear</button>
+        <button id="sendBtn" class="send" title="Encargo: el agente trabaja y te deja un borrador">Encargar ➤</button>
       </div>
       <div class="chips" id="agentChips"></div>
     </div>
@@ -310,6 +323,7 @@ const LOOK = {
   mentor:      { hair:"#5a4636", long:false, shirt:"#b7791f", skin:"#f1c9a5", bg:"#f6e9cf" },
   admin:       { hair:"#a0522d", long:true,  shirt:"#4a5a6a", skin:"#c68e63", bg:"#dfe4ea" },
 };
+LOOK.cliente = { hair:"#6b5b4b", long:false, shirt:"#8a8f98", skin:"#e0b48c", bg:"#eceae6" };
 const look = id => LOOK[id] || LOOK.contenido;
 
 function faceSVG(L) {  // cabeza de frente (para avatares y personajes caminando)
@@ -800,7 +814,7 @@ function whenText(iso) {
 let meetView = null, mSel = new Set(["todos"]), meetKey = "";
 const avs = ids => `<span class="avs">${ids.map(id => avatar(id, 22)).join("")}</span>`;
 function openMeetings(id = "panel") {
-  current = null; connView = false; meetView = id; meetKey = "";
+  resetViews(); meetView = id; meetKey = "";
   showDrawer(); renderMeetings(true);
 }
 function meetingCard(m) {
@@ -975,6 +989,7 @@ function grow(t) { t.style.height = "auto"; t.style.height = Math.min(t.scrollHe
 $("#instr").addEventListener("input", e => grow(e.target));
 $("#instr").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
 $("#sendBtn").onclick = send;
+$("#chatBtn").onclick = () => { const v = $("#instr").value.trim(); if (!v) return openChats("list"); $("#instr").value = ""; grow($("#instr")); startChat(target, v); };
 async function send() {
   const instructions = $("#instr").value.trim(); if (!instructions) return;
   $("#sendBtn").disabled = true;
@@ -1019,16 +1034,16 @@ function showDrawer() {
   $("#drawerBg").hidden = false; $("#drawer").classList.add("open"); $("#drawer").setAttribute("aria-hidden", "false");
 }
 async function openTask(id) {
-  current = id; meetView = null; connView = false; editMode = false; currentKey = "";
+  resetViews(); current = id; editMode = false; currentKey = "";
   showDrawer();
   await loadCurrent();
 }
 function closeDrawer() {
-  current = null; meetView = null; connView = false; document.body.classList.remove("drawer-open"); $("#drawer").classList.remove("open"); $("#drawer").setAttribute("aria-hidden", "true");
-  setTimeout(() => { if (!current && !meetView && !connView) $("#drawerBg").hidden = true; }, 250);
+  resetViews(); document.body.classList.remove("drawer-open"); $("#drawer").classList.remove("open"); $("#drawer").setAttribute("aria-hidden", "true");
+  setTimeout(() => { if (!current && !meetView && !connView && !chatView && !setView) $("#drawerBg").hidden = true; }, 250);
 }
 $("#drawerBg").onclick = closeDrawer;
-document.addEventListener("keydown", e => { if (e.key === "Escape" && (current || meetView || connView)) closeDrawer(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && (current || meetView || connView || chatView || setView)) closeDrawer(); });
 
 async function loadCurrent() {
   if (!current) return;
@@ -1126,7 +1141,7 @@ async function act(fn, after) {
 
 /* ================= Conexiones ================= */
 let connView = false;
-function openConnections() { current = null; meetView = null; connView = true; showDrawer(); renderConnections(); }
+function openConnections() { resetViews(); connView = true; showDrawer(); renderConnections(); }
 const GLOGO = `<svg viewBox="0 0 48 48" width="30" height="30"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.6 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.8-6C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.4 0-11.7-4.1-13.6-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>`;
 const GTOOLS = { jefe: "lee tu correo y calendario · propone correos y eventos", admin: "lee correos y calendario · propone correos de cobro",
   propuestas: "lee correos · propone envío de cotizaciones", prospeccion: "lee correos · propone mensajes a prospectos",
@@ -1175,6 +1190,123 @@ async function renderConnections() {
     openConnections();
   }, 600);
 })();
+
+/* ================= Chats ================= */
+let chatTimer = null, chatView = null, chatTab = "interno", chatKey = "", setView = false, clientChats = null;
+function resetViews() { current = null; meetView = null; connView = false; chatView = null; setView = false; }
+function openChats(view = "list") { resetViews(); chatView = view; chatKey = ""; showDrawer(); renderChat(true); }
+async function startChat(agent, content) {
+  try {
+    const ch = await api("/api/chats", { method: "POST", body: JSON.stringify({ agent, content }) });
+    if (WALK[agent] && !WALK[agent].meeting) callBack(agent); else say(agent, "💬 ¡Hola!", 1600);
+    openChats(ch.id);
+  } catch (e) { toast({ title: "No se pudo abrir el chat", body: e.message }); }
+}
+function chatItem(c) {
+  const a = agentOf(c.agent), client = c.kind === "cliente";
+  return `<div class="task" data-cid="${c.id}">${avatar(c.agent, 34)}<div class="tb">
+    <div class="tm"><span>${client ? `👤 ${esc(c.client_name || "Cliente")} · con ${esc(a.nombre)}` : esc(a.nombre)}</span><span>${ago(c.updated_at)}</span></div>
+    <div class="tt">${esc(c.title)}</div><div class="muted small" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.busy ? "✍️ escribiendo…" : esc(c.last)}</div></div></div>`;
+}
+async function renderChat(full = false) {
+  if (!chatView) return;
+  if (chatView === "list") {
+    const list = await api(`/api/chats?kind=${chatTab}`);
+    const key = JSON.stringify(["list", chatTab, list.map(c => c.id + c.updated_at + c.busy)]);
+    if (!full && key === chatKey) return; chatKey = key;
+    $("#dHead").innerHTML = `<span class="av" style="width:44px;height:44px;background:#f3eee6;display:grid;place-items:center;font-size:22px">💬</span>
+      <div class="who"><b>Chats</b><span class="muted">Conversa con tu equipo</span></div><button class="x" title="Cerrar (Esc)">✕</button>`;
+    $("#dHead .x").onclick = closeDrawer;
+    $("#dBody").innerHTML = `<div class="tabs"><button data-k="interno" class="${chatTab === "interno" ? "on" : ""}">Mis chats</button>
+        <button data-k="cliente" class="${chatTab === "cliente" ? "on" : ""}">Clientes (/cotizar)</button></div>
+      ${list.length ? list.map(chatItem).join("") : `<div class="empty"><div class="big">💬</div>${chatTab === "interno" ? "Aún no tienes chats. Elige un agente abajo." : "Aún no te escriben clientes. Activa el chat público en ⚙️ Perfil y tarifas."}</div>`}`;
+    $("#dBody").querySelectorAll(".tabs button").forEach(b => b.onclick = () => { chatTab = b.dataset.k; renderChat(true); });
+    $("#dBody").querySelectorAll("[data-cid]").forEach(el => el.onclick = () => { chatView = +el.dataset.cid; chatKey = ""; renderChat(true); });
+    if (full || !$("#ncText")) {
+      $("#dFoot").innerHTML = `<div class="chips" id="ncAgents">${agents.map(a => `<button class="chip ${a.id === target ? "on" : ""}" data-p="${a.id}">${avatar(a.id, 22)}${esc(a.nombre)}</button>`).join("")}</div>
+        <div class="fb-row"><textarea id="ncText" rows="1" placeholder="Escribe para empezar un chat con ${esc(agentOf(target).nombre)}…"></textarea><button id="ncBtn">Chatear ➤</button></div>`;
+      $("#ncAgents").querySelectorAll(".chip").forEach(c => c.onclick = () => { setTarget(c.dataset.p); chatKey = ""; renderChat(true); });
+      const go = () => { const v = $("#ncText").value.trim(); if (v) startChat(target, v); };
+      $("#ncBtn").onclick = go; $("#ncText").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(); } });
+      $("#ncText").addEventListener("input", e => grow(e.target));
+    }
+    return;
+  }
+  const c = await api(`/api/chats/${chatView}`), a = agentOf(c.agent), client = c.kind === "cliente";
+  clearTimeout(chatTimer);
+  if (c.busy) chatTimer = setTimeout(() => renderChat(), 1500);  // mientras escribe, revisar seguido
+  const key = JSON.stringify([c.id, c.count, c.busy, c.task_id]);
+  if (!full && key === chatKey) return; chatKey = key;
+  $("#dHead").innerHTML = `<button class="x" id="chBack" title="Volver" style="margin:0">←</button>${avatar(c.agent, 44)}
+    <div class="who"><b>${client ? esc(c.client_name || "Cliente") : esc(a.nombre)}</b><span class="muted">${client ? `${esc(c.client_contact || "")} · atendido por ${esc(a.nombre)}` : esc(a.rol)}</span></div>
+    ${c.busy ? `<span class="pill trabajando">escribiendo…</span>` : ""}<button class="x" title="Cerrar (Esc)">✕</button>`;
+  $("#chBack").onclick = () => { chatView = "list"; chatTab = c.kind; chatKey = ""; renderChat(true); };
+  $("#dHead .x:last-child").onclick = closeDrawer;
+  const me = m => client ? `<div class="msg agent">${avatar("cliente", 30)}<div class="bub"><div class="who-s">${esc(c.client_name || "Cliente")}</div>${esc(m.content)}</div></div>`
+                         : `<div class="msg me"><div><div class="bub">${esc(m.content)}</div><div class="meta">Tú · ${ago(m.created_at)}</div></div></div>`;
+  const agentMsg = m => client ? `<div class="msg me"><div><div class="bub">${esc(m.content)}</div><div class="meta">${esc(a.nombre)} · ${ago(m.created_at)}</div></div></div>`
+                               : `<div class="msg agent">${avatar(c.agent, 34)}<div class="bub"><div class="md">${md(m.content)}</div></div></div>`;
+  $("#dBody").innerHTML = c.messages.filter(m => m.role !== "system").map(m => m.role === "user" ? me(m) : agentMsg(m)).join("")
+    + (c.busy ? typing(c.agent) : "")
+    + (c.task_id ? `<div class="live ok-live" data-tid="${c.task_id}">📄 <b>${client ? "Cotización lista para revisar" : `${esc(a.nombre)} entregó un borrador`}</b><span class="sp"></span>Revisar →</div>` : "");
+  $("#dBody").querySelector("[data-tid]")?.addEventListener("click", e => openTask(+e.currentTarget.dataset.tid));
+  $("#dBody").scrollTop = $("#dBody").scrollHeight;
+  if (client) { $("#dFoot").innerHTML = `<div class="muted small">👀 Conversación de tu cliente con ${esc(a.nombre)}. Cuando registre la cotización, te llegará a la bandeja para tu OK.</div>`; return; }
+  const keep = $("#chText")?.value || "";
+  $("#dFoot").innerHTML = `<div class="fb-row"><textarea id="chText" rows="1" placeholder="Escribe a ${esc(a.nombre)}… (Enter para enviar)"></textarea><button id="chSend" ${c.busy ? "disabled" : ""}>Enviar ➤</button></div>`;
+  $("#chText").value = keep; grow($("#chText"));
+  const send = async () => {
+    const v = $("#chText").value.trim(); if (!v) return;
+    if (c.busy) return toast({ title: `${a.nombre} todavía está escribiendo…`, body: "Tu mensaje sigue en la caja; envíalo en un momento." });
+    $("#chSend").disabled = true;
+    try { await api(`/api/chats/${c.id}/messages`, { method: "POST", body: JSON.stringify({ content: v }) }); $("#chText").value = ""; chatKey = ""; renderChat(true); }
+    catch (e) { toast({ title: "No se pudo enviar", body: e.message }); $("#chSend").disabled = false; }
+  };
+  $("#chSend").onclick = send;
+  $("#chText").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+  $("#chText").addEventListener("input", e => grow(e.target));
+  if (full) $("#chText").focus();
+}
+async function watchClients() {
+  try {
+    const list = await api("/api/chats?kind=cliente");
+    if (clientChats) list.forEach(c => {
+      const prev = clientChats[c.id];
+      if (!prev) toast({ id: c.agent, title: `👤 Nuevo cliente: ${c.client_name || "sin nombre"}`, body: c.title, action: { label: "Ver", fn: () => openChats(c.id) } });
+      else if (c.task_id && !prev.task_id) toast({ id: c.agent, title: "📄 Cotización lista para revisar", body: `${c.client_name}: ${c.title}`, action: { label: "Revisar", fn: () => openTask(c.task_id) } });
+    });
+    clientChats = Object.fromEntries(list.map(c => [c.id, c]));
+    if (list.some(c => c.busy) && !WALK.propuestas && !MEET.in.propuestas) say("propuestas", "💬 atendiendo cliente", 2500);
+  } catch (e) {}
+}
+
+/* ================= Perfil y tarifas ================= */
+async function openSettings() { resetViews(); setView = true; showDrawer(); renderSettings(); }
+async function renderSettings() {
+  const st = await api("/api/settings"), link = location.origin + "/cotizar";
+  $("#dHead").innerHTML = `<span class="av" style="width:44px;height:44px;background:#f3eee6;display:grid;place-items:center;font-size:22px">⚙️</span>
+    <div class="who"><b>Perfil y tarifas</b><span class="muted">Lo que todos tus agentes saben de tu negocio</span></div><button class="x" title="Cerrar (Esc)">✕</button>`;
+  $("#dHead .x").onclick = closeDrawer;
+  $("#dBody").innerHTML = `<div class="sched">
+    <label class="lbl">Nombre de tu marca</label><input id="sMarca" placeholder="Ej: Bubitec" value="${esc(st.marca)}">
+    <label class="lbl">Servicios <span class="muted small">(uno por línea)</span></label>
+    <textarea id="sServ" rows="4" placeholder="Desarrollo web full stack&#10;Automatización de procesos&#10;APIs e integraciones&#10;Redes e infraestructura">${esc(st.servicios)}</textarea>
+    <label class="lbl">¿A quién le vendes?</label><textarea id="sPub" rows="2" placeholder="Pymes de Lima: clínicas, restaurantes, tiendas…">${esc(st.publico)}</textarea>
+    <label class="lbl">Tarifas <span class="muted small">(Valeria las usa para cotizar)</span></label>
+    <textarea id="sTar" rows="9" placeholder="Moneda: soles (S/)&#10;Hora de desarrollo: S/ 60&#10;Landing page: desde S/ 800&#10;Web con panel de administración: desde S/ 2,500&#10;Automatización (reportes, correos): desde S/ 600&#10;Mantenimiento mensual: S/ 150&#10;Forma de pago: 50% al inicio, 50% al entregar">${esc(st.tarifas)}</textarea>
+    <div class="gcard"><div class="g-h"><span style="font-size:24px">🌐</span><div><b>Chat público para clientes</b>
+      <div class="muted small">Un link para tu web o redes. Valeria atiende y te deja la cotización para aprobar.</div></div>
+      <label class="switch"><input type="checkbox" id="sPubOn" ${st.chat_publico === "1" ? "checked" : ""}><span></span></label></div>
+      <div class="fb-row"><code class="copy" style="flex:1;padding:8px">${esc(link)}</code><button class="ghost sm" id="cpLink">Copiar link</button><a class="ghost sm btnlink" href="/cotizar" target="_blank">Abrir ↗</a></div>
+      <label class="when"><input type="checkbox" id="sRangos" ${st.mostrar_rangos === "1" ? "checked" : ""}> Valeria puede dar un <b>rango de precio aproximado</b> en el chat</label></div></div>`;
+  $("#dFoot").innerHTML = `<div class="d-actions"><button class="ok" id="sSave">Guardar</button><span class="sp"></span><span class="muted small">Se aplica desde el siguiente mensaje</span></div>`;
+  ["sServ", "sPub", "sTar"].forEach(id => grow($("#" + id)));
+  $("#cpLink").onclick = e => { navigator.clipboard.writeText(link); e.target.textContent = "✓ Copiado"; };
+  $("#sSave").onclick = () => act(() => api("/api/settings", { method: "PUT", body: JSON.stringify({
+    marca: $("#sMarca").value.trim(), servicios: $("#sServ").value, publico: $("#sPub").value, tarifas: $("#sTar").value,
+    chat_publico: $("#sPubOn").checked ? "1" : "0", mostrar_rangos: $("#sRangos").checked ? "1" : "0" }) }),
+    () => { toast({ title: "Perfil guardado ✓", body: "Tus agentes ya lo usan" }); say("propuestas", "¡Anotado! 📝"); });
+}
 
 /* ================= Notificaciones ================= */
 function toast({ id, title, body, action }) {
@@ -1227,6 +1359,8 @@ async function refresh() {
     updateOffice(); renderInbox(); renderBoard(); detectChanges(); syncMeeting();
     if (current) await loadCurrent();
     if (meetView) renderMeetings();
+    if (chatView) renderChat();
+    watchClients();
   } catch (e) { console.error(e); }
 }
 document.querySelectorAll(".views button").forEach(b => b.onclick = () => {
@@ -1235,6 +1369,8 @@ document.querySelectorAll(".views button").forEach(b => b.onclick = () => {
 });
 $("#meetBtn").onclick = () => openMeetings("panel");
 $("#connBtn").onclick = openConnections;
+$("#chatsBtn").onclick = () => openChats("list");
+$("#setBtn").onclick = openSettings;
 $("#jobBtn").onclick = async () => {
   const j = $("#jobSel").value, t = await api(`/api/jobs/${j}`, { method: "POST" });
   say(t.agent, "¡En eso! 🔁"); toast({ id: t.agent, title: `Rutina lanzada: ${t.title}` }); refresh();
@@ -1244,7 +1380,7 @@ api("/api/jobs").then(js => $("#jobSel").innerHTML = js.map(j => `<option value=
 let timer;
 async function loop() {
   await refresh(); applyDaylight();
-  const busy = tasks.some(t => OPEN.includes(t.status)) || !!liveMeeting();
+  const busy = tasks.some(t => OPEN.includes(t.status)) || !!liveMeeting() || !!chatView || Object.values(clientChats || {}).some(c => c.busy);
   timer = setTimeout(loop, document.hidden ? 15000 : busy ? 2500 : 6000);
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { clearTimeout(timer); loop(); } });

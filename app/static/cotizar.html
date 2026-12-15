@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cotiza tu proyecto</title>
+<script src="/static/vendor/marked.js"></script>
+<script src="/static/vendor/purify.min.js"></script>
+<style>
+  :root { --bg:#f4f0e8; --ink:#1f1d1a; --muted:#7a746b; --line:#e8e1d5; --accent:#7a1f3d; --accent2:#9b2c52; --soft:#f6f2eb; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; }
+  body { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); display:flex; justify-content:center; }
+  .app { width:100%; max-width:720px; height:100%; display:flex; flex-direction:column; background:#fbf9f5; box-shadow:0 0 40px rgba(40,30,20,.08); }
+  header { display:flex; align-items:center; gap:12px; padding:16px 20px; background:#fff; border-bottom:1px solid var(--line); }
+  header b { display:block; font-size:16px; } header span { color:var(--muted); font-size:13px; }
+  .dot { width:8px; height:8px; border-radius:50%; background:#2f7d4f; display:inline-block; margin-right:4px; }
+  .av { width:44px; height:44px; border-radius:50%; overflow:hidden; background:#e6def3; flex:none; }
+  .av svg { width:100%; height:100%; display:block; }
+  main { flex:1; overflow:auto; padding:20px; display:flex; flex-direction:column; gap:12px; }
+  .msg { display:flex; gap:8px; max-width:88%; animation:pop .2s ease-out; }
+  .msg.me { align-self:flex-end; flex-direction:row-reverse; }
+  .msg .av { width:30px; height:30px; }
+  .bub { padding:11px 14px; border-radius:16px; line-height:1.5; font-size:15px; }
+  .msg.agent .bub { background:#fff; border:1px solid var(--line); border-top-left-radius:4px; }
+  .msg.me .bub { background:var(--accent); color:#fff; border-top-right-radius:4px; white-space:pre-wrap; }
+  .bub p { margin:.3em 0; } .bub ul, .bub ol { padding-left:1.2em; margin:.3em 0; } .bub > :first-child { margin-top:0; } .bub > :last-child { margin-bottom:0; }
+  .typing { display:inline-flex; gap:4px; padding:14px 16px; }
+  .typing i { width:7px; height:7px; border-radius:50%; background:#b9b1a4; animation:blink 1s infinite; }
+  .typing i:nth-child(2) { animation-delay:.2s; } .typing i:nth-child(3) { animation-delay:.4s; }
+  @keyframes blink { 0%,100% { opacity:.25; } 50% { opacity:1; } }
+  @keyframes pop { from { transform:translateY(6px); opacity:0; } }
+  footer { padding:12px 16px; background:#fff; border-top:1px solid var(--line); display:flex; gap:8px; }
+  textarea, input { font:inherit; border:1px solid var(--line); border-radius:12px; padding:11px 13px; background:#fff; width:100%; }
+  textarea:focus, input:focus { outline:2px solid rgba(122,31,61,.25); border-color:var(--accent); }
+  footer textarea { resize:none; min-height:46px; max-height:140px; }
+  button { font:inherit; border:0; border-radius:12px; padding:0 18px; background:var(--accent); color:#fff; cursor:pointer; font-weight:600; }
+  button:hover { background:var(--accent2); } button:disabled { opacity:.5; cursor:default; }
+  .start { margin:auto; width:100%; max-width:460px; display:flex; flex-direction:column; gap:10px; background:#fff; border:1px solid var(--line); border-radius:18px; padding:24px; }
+  .start h1 { font-size:22px; margin:0; } .start p { color:var(--muted); margin:0 0 6px; }
+  .start button { padding:13px; }
+  .note { text-align:center; color:var(--muted); font-size:12px; }
+  .err { color:#c0392b; font-size:13px; min-height:1em; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="av" id="hdrAv"></div>
+    <div><b>Valeria · <span id="brand"></span></b><span><span class="dot"></span>Asesora de proyectos · responde en segundos</span></div>
+  </header>
+  <main id="main"></main>
+  <footer id="foot" hidden>
+    <textarea id="msg" rows="1" placeholder="Escribe tu mensaje…"></textarea>
+    <button id="send">Enviar</button>
+  </footer>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const md = t => (window.marked && window.DOMPurify) ? DOMPurify.sanitize(marked.parse(t || "", { breaks: true })) : esc(t);
+const AV = `<svg viewBox="-17 -66 34 34"><rect x="-13" y="-38" width="26" height="20" rx="9" fill="#6b4fa0"/>
+  <rect x="-11.5" y="-60" width="23" height="22" rx="8" fill="#1c1c1c"/><circle cx="0" cy="-50" r="10.5" fill="#1c1c1c"/>
+  <ellipse cx="0" cy="-46.5" rx="8.2" ry="7.8" fill="#d9a77f"/><circle cx="-3.2" cy="-47" r="1.2" fill="#2b2118"/><circle cx="3.2" cy="-47" r="1.2" fill="#2b2118"/>
+  <path d="M-2.5 -43.2 Q0 -41.4 2.5 -43.2" stroke="#9a5a45" stroke-width="1.1" fill="none" stroke-linecap="round"/></svg>`;
+$("#hdrAv").innerHTML = AV;
+let token = null, timer = null, lastN = -1;
+const store = { get() { try { return localStorage.getItem("cotizarToken"); } catch (e) { return null; } },
+                set(v) { try { localStorage.setItem("cotizarToken", v); } catch (e) {} } };
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.detail || "Algo salió mal, intenta de nuevo.");
+  return data;
+}
+function grow(t) { t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight + 2, 140) + "px"; }
+
+function startForm() {
+  $("#foot").hidden = true;
+  $("#main").innerHTML = `<form class="start" id="startF">
+    <h1>Cuéntanos tu proyecto 👋</h1>
+    <p>Valeria te hará unas preguntas y prepararemos tu cotización a medida.</p>
+    <input id="fName" placeholder="Tu nombre" required maxlength="120">
+    <input id="fContact" placeholder="Tu correo o WhatsApp" required maxlength="200">
+    <textarea id="fMsg" rows="3" placeholder="¿Qué necesitas? Ej: una web con reservas para mi clínica" required maxlength="1500"></textarea>
+    <div class="err" id="fErr"></div>
+    <button type="submit" id="fBtn">Empezar a chatear</button>
+    <div class="note">Tus datos solo se usan para preparar tu cotización.</div></form>`;
+  $("#startF").onsubmit = async e => {
+    e.preventDefault(); $("#fBtn").disabled = true; $("#fErr").textContent = "";
+    try {
+      const r = await api("/api/public/chats", { method: "POST", body: JSON.stringify({ name: $("#fName").value, contact: $("#fContact").value, content: $("#fMsg").value }) });
+      token = r.token; store.set(token); openChat();
+    } catch (err) { $("#fErr").textContent = err.message; $("#fBtn").disabled = false; }
+  };
+}
+
+function render(v) {
+  const html = v.messages.map(m => m.role === "user"
+    ? `<div class="msg me"><div class="bub">${esc(m.content.replace(/^Hola, soy .*?\(contacto: .*?\)\.\s*/, ""))}</div></div>`
+    : `<div class="msg agent"><div class="av">${AV}</div><div class="bub">${md(m.content)}</div></div>`).join("")
+    + (v.busy ? `<div class="msg agent"><div class="av">${AV}</div><div class="bub typing"><i></i><i></i><i></i></div></div>` : "");
+  const key = v.messages.length + (v.busy ? "b" : "");
+  if (key !== lastN) { $("#main").innerHTML = html; $("#main").scrollTop = $("#main").scrollHeight; lastN = key; }
+  $("#send").disabled = v.busy;
+}
+async function poll() {
+  clearTimeout(timer);
+  try { const v = await api(`/api/public/chats/${token}`); render(v); timer = setTimeout(poll, v.busy ? 1500 : 8000); }
+  catch (e) { if (String(e.message).includes("no encontrada")) { store.set(""); token = null; startForm(); } }
+}
+function openChat() { $("#foot").hidden = false; lastN = -1; poll(); $("#msg").focus(); }
+async function send() {
+  const content = $("#msg").value.trim(); if (!content || $("#send").disabled) return;
+  $("#send").disabled = true;
+  try { const v = await api(`/api/public/chats/${token}/messages`, { method: "POST", body: JSON.stringify({ content }) });
+        $("#msg").value = ""; grow($("#msg")); render(v); poll(); }
+  catch (e) { alert(e.message); $("#send").disabled = false; }
+}
+$("#send").onclick = send;
+$("#msg").addEventListener("input", e => grow(e.target));
+$("#msg").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+
+api("/api/public/info").then(info => {
+  $("#brand").textContent = info.marca || "Desarrollo y automatización";
+  document.title = `Cotiza tu proyecto · ${info.marca || ""}`;
+  if (!info.enabled) { $("#main").innerHTML = `<div class="start"><h1>Volvemos pronto 🙌</h1><p>El chat de cotizaciones no está disponible en este momento.</p></div>`; return; }
+  token = store.get(); token ? openChat() : startForm();
+}).catch(() => { $("#main").innerHTML = `<div class="start"><h1>Sin conexión</h1><p>Intenta de nuevo en un momento.</p></div>`; });
+</script>
+</body>
+</html>

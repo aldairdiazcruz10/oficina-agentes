@@ -113,6 +113,68 @@ class Integration(Base):
     connected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class Setting(Base):
+    """Ajustes editables desde el panel (marca, tarifas, chat público)."""
+    __tablename__ = "settings"
+
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[str] = mapped_column(Text, default="")
+
+
+class Conversation(Base):
+    """Chats: 'interno' (Aldair con un agente) o 'cliente' (chat público para cotizar)."""
+    __tablename__ = "conversations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    agent: Mapped[str] = mapped_column(String(40))
+    kind: Mapped[str] = mapped_column(String(20), default="interno", index=True)
+    title: Mapped[str] = mapped_column(String(200), default="Chat")
+    client_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    client_contact: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    token: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)  # para que el cliente retome su chat
+    ip_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    busy: Mapped[bool] = mapped_column(default=False)
+    task_id: Mapped[int | None] = mapped_column(nullable=True)  # última cotización/borrador entregado
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+    def to_dict(self) -> dict:
+        def iso(dt):
+            return (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).isoformat() if dt else None
+        return {"id": self.id, "agent": self.agent, "kind": self.kind, "title": self.title,
+                "client_name": self.client_name, "client_contact": self.client_contact, "busy": self.busy,
+                "task_id": self.task_id, "created_at": iso(self.created_at), "updated_at": iso(self.updated_at)}
+
+
+class Message(Base):
+    __tablename__ = "messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    conversation_id: Mapped[int] = mapped_column(index=True)
+    role: Mapped[str] = mapped_column(String(20))  # user | assistant | system
+    content: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+    def to_dict(self) -> dict:
+        dt = self.created_at
+        return {"id": self.id, "role": self.role, "content": self.content,
+                "created_at": (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).isoformat() if dt else None}
+
+
+def get_setting(key: str, default: str = "") -> str:
+    with SessionLocal() as s:
+        row = s.get(Setting, key)
+        return row.value if row and row.value is not None else default
+
+
+def set_setting(key: str, value: str) -> None:
+    with SessionLocal() as s:
+        row = s.get(Setting, key) or Setting(key=key)
+        row.value = value
+        s.add(row)
+        s.commit()
+
+
 def migrate() -> None:
     """Agrega columnas nuevas a tablas existentes (create_all no lo hace)."""
     from sqlalchemy import inspect, text
