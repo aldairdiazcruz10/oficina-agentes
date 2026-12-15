@@ -22,6 +22,7 @@ MAX_TOKENS = int(os.getenv("MAX_TOKENS", "3000"))
 MOCK_LLM = os.getenv("MOCK_LLM", "0") == "1"          # para probar sin API key
 RUN_INLINE = os.getenv("RUN_INLINE", "1") == "1"      # ejecutar tareas dentro del web service
 DASHBOARD_PASSWORD = os.getenv("DASHBOARD_PASSWORD", "")
+WEB_ACCESS = os.getenv("WEB_ACCESS", "1") == "1"      # búsqueda y lectura web para los agentes
 
 
 def load_brand() -> dict:

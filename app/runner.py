@@ -81,6 +81,11 @@ def run_task(task_id: int) -> None:
                 gh = google.make_handler(proposals)
                 handlers.update({t["name"]: gh for t in gtools})
                 system += google.PROMPT_EXTRA.format(jefe=load_brand().get("jefe", "tu jefe"))
+            from .config import WEB_ACCESS
+            from .llm import WEB_PROMPT, WEB_TOOLS
+            if WEB_ACCESS:  # salida a internet (la ejecuta la API de Claude)
+                tools += WEB_TOOLS
+                system += WEB_PROMPT
             if tools:
                 task.output = complete_with_tools(system, messages, tools, lambda n, d: handlers[n](n, d))
             else:

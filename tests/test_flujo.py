@@ -158,3 +158,30 @@ def test_google_gmail_parsing(monkeypatch):
     raw = base64.urlsafe_b64decode(post[2]["json"]["message"]["raw"]).decode()
     assert "In-Reply-To: <abc@x>" in raw and "To: ana@x.com" in raw
     assert "Evento creado" in google.execute({"tipo": "evento", "titulo": "Demo", "inicio": "2030-01-07T10:00:00"})
+
+
+def test_web_pause_y_fuentes(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    import app.llm as llm
+
+    cit = NS(url="https://www.claro.com.pe/contacto", title="Contáctanos | Claro Perú")
+    respuestas = [
+        NS(stop_reason="pause_turn", content=[NS(type="server_tool_use"), NS(type="text", text="Busqué en la web. ", citations=None)]),
+        NS(stop_reason="tool_use", content=[NS(type="tool_use", id="t1", name="ver_agenda_sala", input={})]),
+        NS(stop_reason="end_turn", content=[NS(type="text", text="El canal oficial es la web de Claro.", citations=[cit])]),
+    ]
+    enviados = []
+
+    class FakeMessages:
+        def create(self, **kw):
+            enviados.append(list(kw["messages"]))
+            return respuestas.pop(0)
+
+    monkeypatch.setattr(llm, "MOCK_LLM", False)
+    monkeypatch.setattr(llm, "_get_client", lambda: NS(messages=FakeMessages()))
+    out = llm.complete_with_tools("sys", [{"role": "user", "content": "contacto claro"}], llm.WEB_TOOLS,
+                                  lambda n, d: "agenda libre")
+    assert "canal oficial" in out and "[Contáctanos | Claro Perú](https://www.claro.com.pe/contacto)" in out
+    assert enviados[1][-1]["role"] == "assistant"            # pause_turn: se reenvía el turno pausado
+    assert enviados[2][-1]["content"][0]["type"] == "tool_result"

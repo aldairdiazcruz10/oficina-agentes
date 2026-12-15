@@ -299,7 +299,8 @@ def _base_url(request: Request) -> str:
 @app.get("/api/integrations")
 def integrations():
     from . import google
-    return {"google": google.status()}
+    from .config import WEB_ACCESS
+    return {"google": google.status(), "web": {"enabled": WEB_ACCESS}}
 
 
 @app.get("/auth/google/start")

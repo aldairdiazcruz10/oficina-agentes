@@ -950,10 +950,10 @@ async function clickAgent(id) {
 
 /* ================= Composer ================= */
 const SUGG = {
-  jefe: ["¿Qué tengo pendiente hoy?", "Resúmeme mis correos de hoy", "¿Qué tengo en mi calendario esta semana?", "Agenda una reunión con todos mañana a las 10", "¿La sala de juntas está libre hoy?", "Organiza mi semana para conseguir mi primer cliente"],
+  jefe: ["¿Qué tengo pendiente hoy?", "Resúmeme mis correos de hoy", "Busca el WhatsApp oficial de Claro Empresas", "¿Qué tengo en mi calendario esta semana?", "Agenda una reunión con todos mañana a las 10", "¿La sala de juntas está libre hoy?", "Organiza mi semana para conseguir mi primer cliente"],
   contenido: ["Prepárame 3 hooks para vender automatización a restaurantes", "Guion de TikTok: antes y después de automatizar un reporte", "Post de LinkedIn presentando mis servicios"],
   portafolio: ["Caso de estudio de un sistema de trámites en Flask", "Texto para la sección 'Sobre mí' de mi web"],
-  prospeccion: ["Mensajes de primer contacto para clínicas dentales", "¿Qué nichos en Lima necesitan automatización?"],
+  prospeccion: ["Busca 10 clínicas dentales en Lima sin sistema de citas online", "¿Qué nichos en Lima necesitan automatización?"],
   propuestas: ["Propuesta: sistema de citas con recordatorios por WhatsApp para una clínica", "Cotización de una web con panel de administración"],
   mentor: ["Plan de estudio de esta semana", "¿Qué debo aprender para vender automatizaciones con IA?"],
   admin: ["Revisa si algún cliente respondió sobre pagos", "Correo amable para cobrar una factura vencida", "Checklist para iniciar un proyecto con un cliente"],
@@ -1130,11 +1130,11 @@ function openConnections() { current = null; meetView = null; connView = true; s
 const GLOGO = `<svg viewBox="0 0 48 48" width="30" height="30"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.6 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.8-6C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.4 0-11.7-4.1-13.6-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>`;
 const GTOOLS = { jefe: "lee tu correo y calendario · propone correos y eventos", admin: "lee correos y calendario · propone correos de cobro",
   propuestas: "lee correos · propone envío de cotizaciones", prospeccion: "lee correos · propone mensajes a prospectos",
-  portafolio: "lee correos", mentor: "ve tu calendario para planificar", contenido: "—" };
+  portafolio: "lee correos · lee tu web o portafolio si le pasas el link", mentor: "ve tu calendario para planificar", contenido: "—" };
 async function renderConnections() {
   if (!connView) return;
-  let g;
-  try { g = (await api("/api/integrations")).google; } catch (e) { return toast({ title: "No pude cargar las conexiones", body: e.message }); }
+  let g, web;
+  try { const st = await api("/api/integrations"); g = st.google; web = st.web || {}; } catch (e) { return toast({ title: "No pude cargar las conexiones", body: e.message }); }
   const redirect = location.origin + "/auth/google/callback";
   $("#dHead").innerHTML = `<span class="av" style="width:44px;height:44px;background:#f3eee6;display:grid;place-items:center;font-size:22px">🔌</span>
     <div class="who"><b>Conexiones</b><span class="muted">Las apps que tu equipo puede usar</span></div><button class="x" title="Cerrar (Esc)">✕</button>`;
@@ -1156,6 +1156,8 @@ async function renderConnections() {
          <button class="ghost sm" id="gOff">Desconectar</button>`;
   $("#dBody").innerHTML = `<div class="gcard"><div class="g-h">${GLOGO}<div><b>Gmail + Google Calendar</b><div class="muted small">Leer correos y agenda · proponer correos y eventos</div></div>
       <span class="pill ${g.connected ? "aprobado" : "rechazado"}">${g.connected ? "conectado" : "desconectado"}</span></div>${state}</div>
+    <div class="gcard"><div class="g-h"><span style="font-size:26px">🌐</span><div><b>Internet</b><div class="muted small">Todos los agentes pueden buscar en la web y leer páginas (con fuentes al final). Hasta 5 búsquedas por encargo.</div></div>
+      <span class="pill ${web.enabled ? "aprobado" : "rechazado"}">${web.enabled ? "activo" : "apagado"}</span></div></div>
     <div class="acta"><h4>Qué puede hacer cada agente</h4>${agents.map(a => `<div class="act">${avatar(a.id, 26)}<span><b>${esc(a.nombre)}</b><br><span class="muted small">${GTOOLS[a.id] || "—"}</span></span></div>`).join("")}</div>
     <div class="gcard"><div class="g-h"><span style="font-size:26px">💬</span><div><b>WhatsApp</b><div class="muted small">Próximamente · requiere WhatsApp Business (API oficial de Meta)</div></div><span class="pill">pronto</span></div></div>`;
   $("#dFoot").innerHTML = `<div class="muted small">🔒 Los agentes solo <b>leen</b>. Enviar un correo o crear un evento siempre pasa por tu OK al aprobar el borrador.</div>`;

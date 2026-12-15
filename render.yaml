@@ -21,6 +21,8 @@ services:
         sync: false
       - key: RUN_INLINE
         value: "1"
+      - key: WEB_ACCESS        # 1 = los agentes pueden buscar y leer en internet
+        value: "1"
 
   # Lun–Vie 7:55 a. m. Lima
   - type: cron
