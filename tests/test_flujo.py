@@ -481,4 +481,4 @@ def test_nuevo_proyecto(monkeypatch):
     body = [c for c in gh_calls if c[1] == "/user/repos"][0][2]
     assert body["private"] is True and body["auto_init"] is True
     svc = [c for c in rd_calls if c[1] == "/services"][0][2]
-    assert svc["serviceDetails"]["plan"] == "free" and svc["autoDeploy"] == "yes" and svc["ownerId"] == "tea-1"
+    assert svc["serviceDetails"]["plan"] == "free" and svc["autoDeployTrigger"] == "commit" and svc["ownerId"] == "tea-1"
