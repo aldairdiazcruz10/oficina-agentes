@@ -1138,7 +1138,7 @@ function renderInbox() {
   const list = tasks.filter(TABS.find(t => t[0] === tab)[2]);
   $("#tasks").innerHTML = list.length ? list.map(t => { const a = agentOf(t.agent);
     return `<div class="task" data-id="${t.id}">${avatar(t.agent, 34)}<div class="tb">
-      <div class="tm"><span>${esc(a.nombre)}${t.source === "cron" ? " · 🔁 rutina" : t.source === "reunion" ? " · 📅 reunión" : ""}</span><span>${ago(t.updated_at || t.created_at)}</span></div>
+      <div class="tm"><span>${esc(a.nombre)}${t.source === "cron" ? " · 🔁 rutina" : t.source === "reunion" ? " · 📅 reunión" : t.source === "delegado" ? " · 👥 asignado por su jefe de área" : ""}</span><span>${ago(t.updated_at || t.created_at)}</span></div>
       <div class="tt">${esc(t.title)}</div><span class="pill ${t.status}">${STATES[t.status] || t.status}</span>${t.decided_by === "sofia" ? ` <span class="pill sofia-p">✓ Sofía</span>` : t.decision_note && t.status === "necesita_ok" ? ` <span class="pill sofia-p">📝 nota de Sofía</span>` : ""}</div></div>`; }).join("")
     : `<div class="empty"><div class="big">${tab === "necesita_ok" ? "🎉" : "📭"}</div>${tab === "necesita_ok" ? "Nada esperando tu OK" : "Nada por aquí"}</div>`;
   $("#tasks").querySelectorAll(".task").forEach(el => el.onclick = () => openTask(+el.dataset.id));

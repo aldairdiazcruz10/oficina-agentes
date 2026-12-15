@@ -4,7 +4,23 @@ from sqlalchemy import select
 from .db import Task, get_setting
 
 
-def build(agent_id: str, proposals: list, session=None) -> tuple[str, list, dict]:
+def recent_work(session, agent_id: str, exclude: int | None = None) -> str:
+    """Los últimos encargos de este agente, para que sepa de qué le hablan ('¿cómo vas con lo que te encargué?')."""
+    rows = session.scalars(select(Task).where(Task.agent == agent_id, Task.id != (exclude or 0))
+                           .order_by(Task.created_at.desc()).limit(6)).all()
+    if not rows:
+        return ""
+    est = {"pendiente": "en cola", "trabajando": "trabajando", "necesita_ok": "esperando OK de tu jefe", "aprobado": "aprobado",
+           "rechazado": "rechazado", "error": "con error"}
+    out = "\n\nTus encargos recientes (del más nuevo al más antiguo):"
+    for t in rows:
+        out += (f"\n- #{t.id} [{est.get(t.status, t.status)}] {t.created_at:%d/%m %H:%M} · Encargo: {t.instructions[:300]}"
+                f"\n  Tu entrega: {(t.output or '(sin entrega aún)')[:400]}")
+    return out + ("\nSi te preguntan por 'lo que te encargué', usa esta lista. Si una entrega quedó incompleta, "
+                  "dilo con honestidad y continúa el trabajo.")
+
+
+def build(agent_id: str, proposals: list, session=None, can_delegate: bool = True, exclude_task: int | None = None) -> tuple[str, list, dict]:
     from . import delegation, google, pages
     from .config import WEB_ACCESS, load_brand
     from .llm import WEB_PROMPT, WEB_TOOLS
@@ -65,6 +81,18 @@ def build(agent_id: str, proposals: list, session=None) -> tuple[str, list, dict
             handlers.update({t["name"]: gh for t in gtools})
             extra += github.PROMPT.format(jefe=jefe)
 
+    if session is not None:
+        extra += recent_work(session, agent_id, exclude_task)
+
+    team = LEADS.get(agent_id)
+    if team and can_delegate:  # jefes de área: asignan encargos a su equipo
+        tools.append(T_ASIGNAR)
+        handlers["asignar_tarea"] = make_assigner(agent_id, team)
+        from .agents import AGENTS as _A
+        extra += ("\nEres jefe/a de área: puedes asignar encargos a tu equipo con asignar_tarea ("
+                  + ", ".join(f"{i}={_A[i].nombre}" for i in team if i in _A)
+                  + "). Escribe instrucciones claras y completas. Las entregas van a la bandeja de tu jefe para su OK.")
+
     from . import memory  # todos pueden guardar datos estables en la memoria compartida
     from .agents import AGENTS
     tools.append(memory.T_RECORDAR)
@@ -76,3 +104,39 @@ def build(agent_id: str, proposals: list, session=None) -> tuple[str, list, dict
         tools += WEB_TOOLS
         extra += WEB_PROMPT
     return extra, tools, handlers
+
+
+# Jefes de área → a quién pueden asignar
+LEADS = {
+    "jefe": ["contenido", "portafolio", "prospeccion", "propuestas", "mentor", "admin", "marketing", "web", "soporte", "dev", "devops"],
+    "marketing": ["web", "contenido"],
+    "devops": ["soporte", "dev"],
+}
+T_ASIGNAR = {"name": "asignar_tarea", "description": "Asigna un encargo a alguien de tu equipo. Empieza a trabajar de inmediato y su entrega "
+             "llega a la bandeja de tu jefe para su OK.",
+             "input_schema": {"type": "object", "properties": {
+                 "agente": {"type": "string", "description": "id del agente"}, "titulo": {"type": "string"},
+                 "instrucciones": {"type": "string", "description": "encargo completo: contexto, qué entregar y criterios"}},
+                 "required": ["agente", "instrucciones"]}}
+MAX_ASSIGN = 5
+
+
+def make_assigner(lead: str, team: list[str]):
+    count = {"n": 0}
+
+    def handle(_name: str, d: dict) -> str:
+        import threading
+
+        from .agents import AGENTS
+        from .runner import create_task, run_task
+        who = d.get("agente", "")
+        if who not in team:
+            return f"No puedes asignar a '{who}'. Tu equipo: {', '.join(team)}"
+        if count["n"] >= MAX_ASSIGN:
+            return f"Ya asignaste {MAX_ASSIGN} encargos en esta respuesta; espera a que terminen."
+        count["n"] += 1
+        quien = AGENTS[lead].nombre
+        t = create_task(who, f"{d['instrucciones']}\n\n(Encargo asignado por {quien}.)", title=d.get("titulo"), source="delegado")
+        threading.Thread(target=run_task, args=(t.id,), daemon=True).start()
+        return f"Asignado a {AGENTS[who].nombre} (#{t.id}). Ya está trabajando."
+    return handle

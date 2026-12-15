@@ -174,9 +174,17 @@ def test_web_pause_y_fuentes(monkeypatch):
     enviados = []
 
     class FakeMessages:
-        def create(self, **kw):
+        def stream(self, **kw):
             enviados.append(list(kw["messages"]))
-            return respuestas.pop(0)
+            r = respuestas.pop(0)
+
+            class Ctx:
+                def __enter__(self_):
+                    return NS(get_final_message=lambda: r)
+
+                def __exit__(self_, *a):
+                    return False
+            return Ctx()
 
     monkeypatch.setattr(llm, "MOCK_LLM", False)
     monkeypatch.setattr(llm, "_get_client", lambda: NS(messages=FakeMessages()))
@@ -505,3 +513,39 @@ def test_proyecto_con_base_de_datos(monkeypatch):
     monkeypatch.setattr(infra, "render_create", lambda *a, env=None: {"id": "srv-1", "url": "https://citas.onrender.com", "dashboard": ""})
     msg = actions.create_project(p)
     assert "DATABASE_URL conectada automáticamente" in msg and "SECRETO" not in msg
+
+
+
+def test_memoria_de_encargos_corte_y_asignar(monkeypatch):
+    import time
+    from types import SimpleNamespace as NS
+
+    import app.llm as llm
+    from app.db import SessionLocal
+    from app.toolkit import build, recent_work
+
+    with TestClient(app) as c:
+        t = c.post("/api/tasks", json={"agent": "dev", "instructions": "Software de inventario para una tienda"}).json()
+        with SessionLocal() as s:
+            assert "Software de inventario" in recent_work(s, "dev")
+            assert "Software de inventario" not in recent_work(s, "dev", exclude=t["id"])
+
+        # jefes de área pueden asignar a su equipo, y nada más
+        names = lambda a, **k: {x.get("name") for x in build(a, [], **k)[1]}  # noqa: E731
+        assert "asignar_tarea" in names("marketing") and "asignar_tarea" in names("jefe") and "asignar_tarea" not in names("web")
+        assert "asignar_tarea" not in names("marketing", can_delegate=False)
+        h = build("marketing", [])[2]["asignar_tarea"]
+        assert "No puedes" in h("asignar_tarea", {"agente": "dev", "instrucciones": "x"})
+        out = h("asignar_tarea", {"agente": "web", "titulo": "Landing", "instrucciones": "Haz una landing"})
+        assert "Asignado a Bruno" in out
+        time.sleep(0.5)
+        last = c.get("/api/tasks?agent=web").json()[0]
+        assert last["source"] == "delegado" and "asignado por Camila" in last["instructions"]
+
+    # si la respuesta se corta por largo, se avisa en vez de perderse en silencio
+    cut = NS(stop_reason="max_tokens", content=[NS(type="text", text="Te armo una primera versión", citations=None),
+                                                NS(type="tool_use", id="t", name="x", input={})])
+    monkeypatch.setattr(llm, "MOCK_LLM", False)
+    monkeypatch.setattr(llm, "_call", lambda **kw: cut)
+    out = llm.complete_with_tools("s", [{"role": "user", "content": "hola"}], [], lambda n, d: "")
+    assert "primera versión" in out and "se cortó" in out

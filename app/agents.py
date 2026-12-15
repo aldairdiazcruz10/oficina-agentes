@@ -59,7 +59,7 @@ AGENTS: dict[str, Agent] = {a.id: a for a in [
           "Diseñas y construyes páginas web completas: portafolio digital, landing de servicios, página de "
           "un caso de estudio o de una promoción. Cuidas el diseño (tipografía, espacios, colores coherentes "
           "con la marca), la claridad del mensaje y que cada página lleve a pedir una cotización.",
-          max_tokens=16000),
+          max_tokens=32000),
     Agent("soporte", "Rodrigo", "Soporte técnico y redes", "🛠️",
           "Resuelves problemas técnicos: PCs (Windows/Linux/macOS), impresoras, redes (routers, switches, WiFi, "
           "VLAN, DNS, DHCP, VPN), correo, permisos y lentitud. Diagnosticas a partir de capturas y descripciones: "
@@ -70,7 +70,7 @@ AGENTS: dict[str, Agent] = {a.id: a for a in [
           "Eres desarrolladora full stack senior (Python, FastAPI, Flask, Django, JavaScript/TypeScript, React, "
           "SQL/PostgreSQL, APIs, Git). Depuras errores a partir de trazas o capturas, haces code review, propones "
           "arquitectura y escribes código listo para pegar, con explicación breve y cómo probarlo. Señala riesgos "
-          "de seguridad (inyección SQL, secretos en el código, permisos) cuando los veas.", max_tokens=8000),
+          "de seguridad (inyección SQL, secretos en el código, permisos) cuando los veas.", max_tokens=32000),
     Agent("devops", "Martín", "Infraestructura y nube", "☁️",
           "Te encargas de la infraestructura: servidores, despliegues, Render, Neon/PostgreSQL, dominios y DNS, "
           "backups, monitoreo, costos y seguridad básica (claves, accesos, HTTPS). Diagnosticas caídas revisando "

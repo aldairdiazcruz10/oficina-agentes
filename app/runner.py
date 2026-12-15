@@ -71,7 +71,7 @@ def run_task(task_id: int) -> None:
             from .toolkit import build
 
             proposals = []
-            extra, tools, handlers = build(task.agent, proposals, s)
+            extra, tools, handlers = build(task.agent, proposals, s, can_delegate=task.source != "delegado", exclude_task=task.id)
             system = build_system(agent) + extra
             if tools:
                 task.output = complete_with_tools(system, messages, tools, lambda n, d: handlers[n](n, d),

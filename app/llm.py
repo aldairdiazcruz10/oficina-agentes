@@ -30,11 +30,21 @@ def _mock(messages: list[dict]) -> str:
             "3. **Hook 3:** Automaticé el cierre de caja de un restaurante\n\n> [MOCK] Respuesta simulada, sin llamar a la API.")
 
 
+def _call(**kw):
+    """Llama a la API en modo streaming: permite respuestas largas (proyectos completos) sin cortes por tiempo."""
+    with _get_client().messages.stream(**kw) as st:
+        return st.get_final_message()
+
+
+CUT = ("\n\n⚠ *La respuesta se cortó porque era demasiado larga. Pídeme dividirla en partes "
+       "(por ejemplo: primero la estructura y el login, luego el resto).*")
+
+
 def complete(system: str, messages: list[dict], max_tokens: int | None = None) -> str:
     if MOCK_LLM:
         return _mock(messages)
-    resp = _get_client().messages.create(model=ANTHROPIC_MODEL, max_tokens=max_tokens or MAX_TOKENS, system=system, messages=messages)
-    return "".join(b.text for b in resp.content if b.type == "text")
+    resp = _call(model=ANTHROPIC_MODEL, max_tokens=max_tokens or MAX_TOKENS, system=system, messages=messages)
+    return "".join(b.text for b in resp.content if b.type == "text") + (CUT if resp.stop_reason == "max_tokens" else "")
 
 
 # Herramientas de servidor de Anthropic: las ejecuta la API, no nuestro código.
@@ -94,10 +104,11 @@ def complete_with_tools(system: str, messages: list[dict], tools: list[dict],
             handle("entregar_borrador", {"titulo": "Borrador desde el chat", "contenido": "## Cotización\n- Fase 1: S/ 1,500"})
             return "Listo, te lo dejé en tu bandeja para tu OK."
         return _mock(messages)
-    client, msgs, paused = _get_client(), list(messages), []
+    msgs, paused = list(messages), []
     for _ in range(max_rounds):
-        resp = client.messages.create(model=ANTHROPIC_MODEL, max_tokens=max_tokens or MAX_TOKENS, system=system,
-                                      messages=msgs, tools=tools)
+        resp = _call(model=ANTHROPIC_MODEL, max_tokens=max_tokens or MAX_TOKENS, system=system, messages=msgs, tools=tools)
+        if resp.stop_reason == "max_tokens":  # se cortó (a veces en medio de una herramienta): no perder el aviso
+            return _finish(paused + [b for b in resp.content if b.type == "text"]) + CUT
         if resp.stop_reason == "pause_turn":  # turno largo de búsqueda: se continúa tal cual
             paused += list(resp.content)
             msgs.append({"role": "assistant", "content": resp.content})
