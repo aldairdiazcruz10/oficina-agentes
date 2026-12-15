@@ -13,7 +13,7 @@ from app.main import app  # noqa: E402
 
 def test_flujo_completo():
     with TestClient(app) as c:
-        assert len(c.get("/api/agents").json()) == 7
+        assert len(c.get("/api/agents").json()) == 9
 
         # crear tarea -> el agente la ejecuta -> espera mi OK
         t = c.post("/api/tasks", json={"agent": "contenido", "instructions": "3 hooks para restaurantes"}).json()
@@ -56,7 +56,7 @@ def test_reuniones():
     with TestClient(app) as c:
         # reunión ahora con todos: empieza, se simula y deja acta + acciones
         m = c.post("/api/meetings", json={"title": "Reunión con todos", "participants": ["todos"]}).json()
-        assert len(m["participants"]) == 7
+        assert len(m["participants"]) == 9
         m = c.get(f"/api/meetings/{m['id']}").json()
         assert m["status"] == "terminada" and m["transcript"] and m["actions"]
 
@@ -224,3 +224,59 @@ def test_chats_interno_y_publico():
         finally:
             m.DASHBOARD_PASSWORD = ""
         c.put("/api/settings", json={"chat_publico": "0", "marca": "", "tarifas": ""})
+
+
+def test_delegacion_sofia():
+    import json
+
+    from app import delegation
+    from app.db import SessionLocal, Task
+
+    with TestClient(app) as c:
+        c.put("/api/settings", json={"delegar_sofia": "0"})
+        t = c.post("/api/tasks", json={"agent": "contenido", "instructions": "post de LinkedIn"}).json()
+        assert "apagada" in delegation.handle("aprobar_borrador", {"id": t["id"], "motivo": "ok"})
+        assert "Borrador" in delegation.handle("ver_borrador", {"id": t["id"]})
+
+        c.put("/api/settings", json={"delegar_sofia": "1", "reglas_sofia": "Aprueba posts si no inventan datos"})
+        assert "Aprobada" in delegation.handle("aprobar_borrador", {"id": t["id"], "motivo": "Cumple el encargo"})
+        t = c.get(f"/api/tasks/{t['id']}").json()
+        assert t["status"] == "aprobado" and t["decided_by"] == "sofia" and t["decision_note"] == "Cumple el encargo"
+
+        # con acción externa (correo) no aprueba: deja nota
+        t2 = c.post("/api/tasks", json={"agent": "propuestas", "instructions": "cotiza"}).json()
+        with SessionLocal() as s:
+            s.get(Task, t2["id"]).proposals = json.dumps([{"tipo": "correo", "para": "a@b.com", "asunto": "x", "cuerpo": "y"}])
+            s.commit()
+        assert "queda para Aldair" in delegation.handle("aprobar_borrador", {"id": t2["id"], "motivo": "bien"})
+        t2 = c.get(f"/api/tasks/{t2['id']}").json()
+        assert t2["status"] == "necesita_ok" and "recomienda" in t2["decision_note"]
+
+        # Sofía no se aprueba a sí misma
+        t3 = c.post("/api/tasks", json={"agent": "jefe", "instructions": "resumen"}).json()
+        assert "propios" in delegation.handle("aprobar_borrador", {"id": t3["id"], "motivo": "ok"})
+        c.put("/api/settings", json={"delegar_sofia": "0", "reglas_sofia": ""})
+
+
+def test_paginas_bruno():
+    with TestClient(app) as c:
+        ch = c.post("/api/chats", json={"agent": "web", "content": "Arma mi portafolio #pagina"}).json()
+        ch = c.get(f"/api/chats/{ch['id']}").json()
+        assert ch["task_id"]
+        t = c.get(f"/api/tasks/{ch['task_id']}").json()
+        assert t["proposals"][0]["tipo"] == "pagina"
+        assert c.get("/p/portafolio").status_code == 404           # aún no publicada
+        prev = c.get("/preview/portafolio")
+        assert prev.status_code == 200 and "sandbox" in prev.headers["content-security-policy"]
+        c.post(f"/api/tasks/{t['id']}/approve", json={"execute": [{"index": 0, "mode": "publish"}]})
+        pub = c.get("/p/portafolio")
+        assert pub.status_code == 200 and "Portafolio" in pub.text and "script-src" not in pub.headers["content-security-policy"]
+        assert c.get("/api/pages").json()[0]["published"] is True
+
+        import app.main as m
+        m.DASHBOARD_PASSWORD = "secreta"
+        try:
+            assert c.get("/p/portafolio").status_code == 200        # pública
+            assert c.get("/preview/portafolio").status_code == 401  # vista previa: solo Aldair
+        finally:
+            m.DASHBOARD_PASSWORD = ""

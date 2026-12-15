@@ -29,10 +29,10 @@ def _mock(messages: list[dict]) -> str:
             "3. **Hook 3:** Automaticé el cierre de caja de un restaurante\n\n> [MOCK] Respuesta simulada, sin llamar a la API.")
 
 
-def complete(system: str, messages: list[dict]) -> str:
+def complete(system: str, messages: list[dict], max_tokens: int | None = None) -> str:
     if MOCK_LLM:
         return _mock(messages)
-    resp = _get_client().messages.create(model=ANTHROPIC_MODEL, max_tokens=MAX_TOKENS, system=system, messages=messages)
+    resp = _get_client().messages.create(model=ANTHROPIC_MODEL, max_tokens=max_tokens or MAX_TOKENS, system=system, messages=messages)
     return "".join(b.text for b in resp.content if b.type == "text")
 
 
@@ -72,7 +72,7 @@ def _finish(blocks) -> str:
 
 
 def complete_with_tools(system: str, messages: list[dict], tools: list[dict],
-                        handle: Callable[[str, dict], str], max_rounds: int = 8) -> str:
+                        handle: Callable[[str, dict], str], max_rounds: int = 8, max_tokens: int | None = None) -> str:
     """Conversación con herramientas: ejecuta las nuestras (client tools) y deja que la API ejecute
     las suyas (búsqueda/lectura web) hasta que el modelo responda en texto."""
     if MOCK_LLM:
@@ -83,13 +83,19 @@ def complete_with_tools(system: str, messages: list[dict], tools: list[dict],
                                             "cotizacion": "| Fase | Precio |\n|---|---|\n| 1 | S/ 1,500 |",
                                             "email_cliente": "cliente@ejemplo.com", "correo_al_cliente": "Hola, adjunto la cotización."})
             return "¡Gracias! Aldair revisará la cotización y te la enviará por correo."
+        if "#pagina" in last and "guardar_pagina" in names:
+            handle("guardar_pagina", {"slug": "portafolio", "titulo": "Portafolio de prueba",
+                                      "html": "<!DOCTYPE html><html><head><style>body{font-family:sans-serif;padding:40px;background:#f4f0e8}"
+                                              "h1{color:#7a1f3d}</style></head><body><h1>Portafolio</h1><p>[COMPLETAR: casos]</p>"
+                                              "<a href='/cotizar'>Pide tu cotización</a></body></html>"})
+            return "Guardé el borrador del portafolio. Revísalo en la vista previa."
         if "#entregar" in last and "entregar_borrador" in names:
             handle("entregar_borrador", {"titulo": "Borrador desde el chat", "contenido": "## Cotización\n- Fase 1: S/ 1,500"})
             return "Listo, te lo dejé en tu bandeja para tu OK."
         return _mock(messages)
     client, msgs, paused = _get_client(), list(messages), []
     for _ in range(max_rounds):
-        resp = client.messages.create(model=ANTHROPIC_MODEL, max_tokens=MAX_TOKENS, system=system,
+        resp = client.messages.create(model=ANTHROPIC_MODEL, max_tokens=max_tokens or MAX_TOKENS, system=system,
                                       messages=msgs, tools=tools)
         if resp.stop_reason == "pause_turn":  # turno largo de búsqueda: se continúa tal cual
             paused += list(resp.content)

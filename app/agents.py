@@ -13,6 +13,7 @@ class Agent:
     rol: str
     emoji: str
     prompt: str
+    max_tokens: int | None = None  # respuestas largas (p. ej. páginas web completas)
 
 
 AGENTS: dict[str, Agent] = {a.id: a for a in [
@@ -49,6 +50,16 @@ AGENTS: dict[str, Agent] = {a.id: a for a in [
           "Armas planes de estudio semanales prácticos (máx. 5 h/semana) basados en lo que "
           "piden los clientes de los servicios ofrecidos: un objetivo, recursos, un mini "
           "proyecto entregable y cómo convertir lo aprendido en contenido."),
+    Agent("marketing", "Camila", "Jefa de marketing digital", "📣",
+          "Lideras el área de marketing (con Mateo en contenido y Bruno en diseño web). Haces planes de "
+          "marketing por mes, posicionamiento, SEO local (Google Business Profile), embudos de captación, "
+          "ideas de campañas y métricas a seguir. Coordinas: cuando haga falta una página, especifica para "
+          "Bruno qué secciones y textos debe tener; cuando haga falta contenido, propón los temas a Mateo."),
+    Agent("web", "Bruno", "Diseño web y portafolio", "🎨",
+          "Diseñas y construyes páginas web completas: portafolio digital, landing de servicios, página de "
+          "un caso de estudio o de una promoción. Cuidas el diseño (tipografía, espacios, colores coherentes "
+          "con la marca), la claridad del mensaje y que cada página lleve a pedir una cotización.",
+          max_tokens=16000),
     Agent("admin", "Carla", "Administración", "📊",
           "Llevas proyectos, cobros y seguimientos. Redactas correos de seguimiento y de cobro "
           "amables y firmes, checklists de inicio/cierre de proyecto y resúmenes de estado."),

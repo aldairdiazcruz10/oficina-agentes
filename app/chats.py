@@ -84,11 +84,6 @@ def _deliver(conv: Conversation, title: str, content: str, source: str, proposal
 
 
 def run_chat(conv_id: int) -> None:
-    from . import google
-    from .config import WEB_ACCESS
-    from .llm import WEB_PROMPT, WEB_TOOLS
-    from .meetings import SOFIA_TOOLS, handle_sofia_tool
-
     with SessionLocal() as s:
         conv = s.get(Conversation, conv_id)
         if conv is None:
@@ -119,21 +114,12 @@ def run_chat(conv_id: int) -> None:
             tools, handlers = [T_REGISTRAR], {"registrar_cotizacion": registrar}
         else:
             agent = AGENTS[conv.agent]
-            system = build_system(agent) + INTERNAL_PROMPT.format(jefe=jefe)
+            from .toolkit import build
+            extra, tools, handlers = build(conv.agent, proposals, s)
+            system = build_system(agent) + INTERNAL_PROMPT.format(jefe=jefe) + extra
             if conv.agent == "jefe":
                 from .meetings import lima_now
                 system += f"\nAhora es {lima_now()}."
-                tools += SOFIA_TOOLS
-                handlers.update({t["name"]: handle_sofia_tool for t in SOFIA_TOOLS})
-            gtools = google.AGENT_TOOLS.get(conv.agent, [])
-            if gtools and google.connected():
-                tools += gtools
-                gh = google.make_handler(proposals)
-                handlers.update({t["name"]: gh for t in gtools})
-                system += google.PROMPT_EXTRA.format(jefe=jefe)
-            if WEB_ACCESS:
-                tools += WEB_TOOLS
-                system += WEB_PROMPT
 
             def entregar(_n, d):
                 delivered.append(_deliver(conv, d["titulo"], d["contenido"], "chat", list(proposals),
@@ -144,7 +130,8 @@ def run_chat(conv_id: int) -> None:
             handlers["entregar_borrador"] = entregar
 
         try:
-            reply = complete_with_tools(system, msgs, tools, lambda n, d: handlers[n](n, d))
+            reply = complete_with_tools(system, msgs, tools, lambda n, d: handlers[n](n, d),
+                                        max_tokens=AGENTS[conv.agent].max_tokens if conv.kind == "interno" else None)
         except Exception as e:  # noqa: BLE001
             reply = ("Disculpa, tuve un problema técnico. ¿Puedes intentarlo de nuevo en un momento?"
                      if conv.kind == "cliente" else f"⚠ Error: {e}")

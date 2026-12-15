@@ -67,35 +67,27 @@ def run_task(task_id: int) -> None:
         try:
             import json
 
-            from . import google
-            from .config import load_brand
-            from .meetings import SOFIA_TOOLS, handle_sofia_tool
+            from .toolkit import build
 
-            system, tools, handlers, proposals = build_system(agent), [], {}, []
-            if task.agent == "jefe":  # Sofía puede ver y reservar la sala de juntas
-                tools += SOFIA_TOOLS
-                handlers.update({t["name"]: handle_sofia_tool for t in SOFIA_TOOLS})
-            gtools = google.AGENT_TOOLS.get(task.agent, [])
-            if gtools and google.connected():  # Gmail / Calendar
-                tools += gtools
-                gh = google.make_handler(proposals)
-                handlers.update({t["name"]: gh for t in gtools})
-                system += google.PROMPT_EXTRA.format(jefe=load_brand().get("jefe", "tu jefe"))
-            from .config import WEB_ACCESS
-            from .llm import WEB_PROMPT, WEB_TOOLS
-            if WEB_ACCESS:  # salida a internet (la ejecuta la API de Claude)
-                tools += WEB_TOOLS
-                system += WEB_PROMPT
+            proposals = []
+            extra, tools, handlers = build(task.agent, proposals, s)
+            system = build_system(agent) + extra
             if tools:
-                task.output = complete_with_tools(system, messages, tools, lambda n, d: handlers[n](n, d))
+                task.output = complete_with_tools(system, messages, tools, lambda n, d: handlers[n](n, d),
+                                                  max_tokens=agent.max_tokens)
             else:
-                task.output = complete(system, messages)
+                task.output = complete(system, messages, max_tokens=agent.max_tokens)
             task.proposals = json.dumps(proposals, ensure_ascii=False) if proposals else None
             task.results = None
             task.status, task.error = "necesita_ok", None
         except Exception as e:  # noqa: BLE001
             task.status, task.error = "error", str(e)[:2000]
         s.commit()
+        review = task.status == "necesita_ok" and task.agent != "jefe"
+    if review:  # si Aldair delegó, Sofía revisa lo que acaba de terminar
+        from . import delegation
+        if delegation.enabled():
+            delegation.auto_review(task_id)
 
 
 def create_task(agent: str, instructions: str, title: str | None = None, source: str = "manual") -> Task:

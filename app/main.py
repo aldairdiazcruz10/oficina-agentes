@@ -31,7 +31,7 @@ app = FastAPI(title="Agencia de agentes", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
-PUBLIC_PATHS = ("/health", "/cotizar", "/api/public/", "/static/vendor/")  # sin contraseña: chat público para clientes
+PUBLIC_PATHS = ("/health", "/cotizar", "/api/public/", "/static/vendor/", "/p/")  # sin contraseña: chat público para clientes
 
 
 @app.middleware("http")
@@ -60,7 +60,7 @@ class NewTask(BaseModel):
 
 class ExecItem(BaseModel):
     index: int
-    mode: str = "draft"  # draft | send (correos)
+    mode: str = "draft"  # correos: draft | send · páginas: publish
 
 
 class Approve(BaseModel):
@@ -163,17 +163,17 @@ def approve(task_id: int, body: Approve | None = None):
             task.output = body.output
         results = []
         if body and body.execute:
-            from . import google
+            from . import actions
             props = json.loads(task.proposals or "[]")
             for item in body.execute:
                 if not 0 <= item.index < len(props):
                     continue
                 try:
-                    results.append({"index": item.index, "ok": True, "msg": google.execute(props[item.index], item.mode)})
+                    results.append({"index": item.index, "ok": True, "msg": actions.execute(props[item.index], item.mode)})
                 except Exception as e:  # noqa: BLE001
                     results.append({"index": item.index, "ok": False, "msg": str(e)[:500]})
         task.results = json.dumps(results, ensure_ascii=False) if results else None
-        task.status, task.updated_at = "aprobado", now()
+        task.status, task.updated_at, task.decided_by = "aprobado", now(), "aldair"
         s.commit()
         return task.to_dict()
 
@@ -343,7 +343,7 @@ def google_disconnect():
 
 
 # ---------- Perfil y tarifas ----------
-SETTING_KEYS = ("marca", "servicios", "publico", "tarifas", "chat_publico", "mostrar_rangos")
+SETTING_KEYS = ("marca", "servicios", "publico", "tarifas", "chat_publico", "mostrar_rangos", "delegar_sofia", "reglas_sofia")
 
 
 @app.get("/api/settings")
@@ -542,3 +542,45 @@ def public_message(token: str, body: ChatMsg, bg: BackgroundTasks):
     bg.add_task(run_chat, cid)
     with SessionLocal() as s:
         return _public_view(s, _by_token(s, token))
+
+
+# ---------- Páginas web (área de marketing) ----------
+def _page_response(html: str | None, status: int = 200):
+    from .pages import CSP
+    body = html or "<!DOCTYPE html><meta charset='utf-8'><title>No encontrada</title><p style='font-family:sans-serif;padding:40px'>Esta página no existe o aún no se publica.</p>"
+    return HTMLResponse(body, status_code=status if html else 404,
+                        headers={"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"})
+
+
+@app.get("/p/{slug}")
+def public_page(slug: str):
+    from .pages import get_by_slug
+    p = get_by_slug(slug)
+    return _page_response(p.html_published if p else None)
+
+
+@app.get("/preview/{slug}")
+def preview_page(slug: str):
+    from .pages import get_by_slug
+    p = get_by_slug(slug)
+    return _page_response(p.html_draft if p else None)
+
+
+@app.get("/api/pages")
+def api_pages():
+    from .pages import list_pages
+    return list_pages()
+
+
+@app.post("/api/pages/{page_id}/publish")
+def api_publish(page_id: int):
+    from .pages import list_pages, publish
+    publish(page_id)
+    return list_pages()
+
+
+@app.post("/api/pages/{page_id}/unpublish")
+def api_unpublish(page_id: int):
+    from .pages import list_pages, unpublish
+    unpublish(page_id)
+    return list_pages()

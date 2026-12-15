@@ -221,6 +221,9 @@
   .switch span::before { content:""; position:absolute; width:18px; height:18px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.2s; }
   .switch input:checked + span { background:var(--ok); } .switch input:checked + span::before { transform:translateX(20px); }
 
+  .note.sofia { display:flex; gap:8px; align-items:center; text-align:left; background:#f6dbe4; color:#5e1830; padding:10px 12px; border-radius:12px; font-size:13px; }
+  .pill.sofia-p { background:#f6dbe4; color:#7a1f3d; }
+
   /* Toasts */
   body.drawer-open #toasts { right:calc(min(620px,100vw) + 20px); }
   #toasts { position:fixed; right:20px; transition:right .28s; bottom:20px; z-index:60; display:flex; flex-direction:column; gap:10px; align-items:flex-end; }
@@ -254,7 +257,7 @@
 <main>
   <section>
     <div id="officeView" class="card scene-wrap">
-      <svg id="scene" viewBox="0 0 800 552" xmlns="http://www.w3.org/2000/svg"></svg>
+      <svg id="scene" viewBox="0 0 880 590" xmlns="http://www.w3.org/2000/svg"></svg>
       <div id="tip" class="tip" hidden></div>
     </div>
     <div id="boardView" hidden><div class="board" id="board"></div></div>
@@ -322,6 +325,8 @@ const LOOK = {
   propuestas:  { hair:"#1c1c1c", long:true,  shirt:"#6b4fa0", skin:"#d9a77f", bg:"#e6def3" },
   mentor:      { hair:"#5a4636", long:false, shirt:"#b7791f", skin:"#f1c9a5", bg:"#f6e9cf" },
   admin:       { hair:"#a0522d", long:true,  shirt:"#4a5a6a", skin:"#c68e63", bg:"#dfe4ea" },
+  marketing:   { hair:"#6d2c1d", long:true,  shirt:"#e07a5f", skin:"#f1c9a5", bg:"#fbe3dc" },
+  web:         { hair:"#2b2b2b", long:false, shirt:"#2a9d8f", skin:"#c68e63", bg:"#d6f0ec" },
 };
 LOOK.cliente = { hair:"#6b5b4b", long:false, shirt:"#8a8f98", skin:"#e0b48c", bg:"#eceae6" };
 const look = id => LOOK[id] || LOOK.contenido;
@@ -340,7 +345,7 @@ function avatar(id, size = 32) {
 }
 
 /* ================= Oficina isométrica ================= */
-const TW = 48, TH = 24, W = 18, D = 14, WALL = 104, OX = D * TW / 2 + 16, OY = WALL + 34;
+const TW = 48, TH = 24, W = 22, D = 14, WALL = 104, OX = D * TW / 2 + 16, OY = WALL + 34;
 const iso = (x, y, z = 0) => [(x - y) * TW / 2 + OX, (x + y) * TH / 2 + OY - z];
 const pts = a => a.map(p => p.map(n => n.toFixed(1)).join(",")).join(" ");
 const poly = (a, fill, extra = "") => `<polygon points="${pts(a)}" fill="${fill}" ${extra}/>`;
@@ -351,7 +356,7 @@ function box(x, y, z, w, d, h, top, left, right) {
        + poly([iso(x + w, y, z), iso(x + w, y + d, z), iso(x + w, y + d, z + h), iso(x + w, y, z + h)], right);
 }
 // Escritorios: Sofía junto a la oficina de Aldair; el resto en el open space
-const LAYOUT = { jefe:[5.8,1.0], contenido:[5.8,5.3], portafolio:[9.0,5.3], prospeccion:[12.2,5.3],
+const LAYOUT = { jefe:[5.8,1.0], marketing:[18.7,1.0], web:[20.2,4.6], contenido:[18.7,8.2], portafolio:[9.0,5.3], prospeccion:[12.2,5.3],
                  propuestas:[7.4,8.6], mentor:[10.6,8.6], admin:[13.8,8.6] };
 const seat = id => { const [x, y] = LAYOUT[id]; return [x + 0.8, y + 1.25]; };
 const CHAIR = ["#4a4a52", "#3a3a40", "#2e2e33"];
@@ -452,7 +457,7 @@ function aldairOffice() {
     ${box(1.35, 2.45, 20, 0.75, 0.1, 6, "#d4af37", "#b8952b", "#9c7e22")}
     ${box(1.3, 1.75, 20, 0.15, 0.15, 7, "#fff", "#ddd", "#ccc")}</g>`;
 }
-const MSEAT = { jefe:[16.72,2.17], contenido:[12.87,1.02], portafolio:[14.07,1.02], prospeccion:[15.27,1.02],
+const MSEAT = { jefe:[16.72,2.17], web:[11.68,2.17], marketing:[16.27,1.02], contenido:[12.87,1.02], portafolio:[14.07,1.02], prospeccion:[15.27,1.02],
                 propuestas:[12.87,3.22], mentor:[14.07,3.22], admin:[15.27,3.22] };
 function mtSprite(id, front) {
   const [px, py] = iso(...MSEAT[id], 9);
@@ -461,7 +466,9 @@ function mtSprite(id, front) {
 function meetingRoom() {
   let s = "";
   for (const x of [12.6, 13.8, 15.0]) s += box(x, 0.8, 0, 0.55, 0.45, 9, ...CHAIR) + box(x, 0.72, 9, 0.55, 0.08, 15, ...CHAIR);
-  ["contenido", "portafolio", "prospeccion"].forEach(id => s += mtSprite(id, true));
+  s += box(16.0, 0.8, 0, 0.55, 0.45, 9, ...CHAIR) + box(16.0, 0.72, 9, 0.55, 0.08, 15, ...CHAIR);
+  ["contenido", "portafolio", "prospeccion", "marketing"].forEach(id => s += mtSprite(id, true));
+  s += box(11.37, 1.9, 9, 0.08, 0.55, 15, ...CHAIR) + box(11.45, 1.9, 0, 0.45, 0.55, 9, ...CHAIR) + mtSprite("web", true);
   s += box(16.5, 1.9, 0, 0.45, 0.55, 9, ...CHAIR) + mtSprite("jefe", true) + box(16.95, 1.9, 9, 0.08, 0.55, 15, ...CHAIR);
   s += box(12.2, 1.35, 0, 4.0, 1.5, 15, "#f3eee6", "#d8cfc0", "#c7bca9");
   s += box(13.0, 1.7, 15, 0.55, 0.38, 1.5, "#b8bcc4", "#9aa0a8", "#8a9098") + box(14.9, 2.2, 15, 0.4, 0.3, 1.2, "#fff", "#ddd", "#ccc");
@@ -508,14 +515,22 @@ const highTable = () => box(14.2, 12.4, 0, 0.35, 0.35, 10, "#5a5a62", "#4a4a52",
   + box(13.95, 11.7, 0, 1.2, 0.6, 22, "#c89b6d", "#a77b50", "#8f6741")
   + box(14.2, 11.85, 22, 0.15, 0.15, 6, "#fff", "#ddd", "#ccc");
 
+function moodBoard() {  // pizarra de ideas del área de marketing (clic → panel de marketing)
+  let s = box(21.45, 7.4, 0, 0.12, 1.9, 50, "#fff", "#e5ded2", "#f7f4ee");
+  const notes = [["#f6dbe4", 7.55, 40], ["#d8ebf3", 8.05, 40], ["#dcefdf", 8.55, 40], ["#f6e9cf", 7.75, 26], ["#e6def3", 8.3, 26], ["#fbe3dc", 8.8, 26]];
+  notes.forEach(([c, y, z]) => s += poly([iso(21.57, y, z), iso(21.57, y + 0.35, z), iso(21.57, y + 0.35, z + 10), iso(21.57, y, z + 10)], c));
+  s += `<polyline points="${[[7.6, 14], [8.0, 18], [8.4, 15], [8.9, 21]].map(([y, z]) => iso(21.57, y, z).join(",")).join(" ")}" fill="none" stroke="#7a1f3d" stroke-width="1.6"/>`;
+  return `<g data-id="zona-marketing">${s}</g>`;
+}
 function buildScene() {
   if ($("#scene").dataset.built) return;
   let s = `<style>text{font-family:system-ui,-apple-system,'Segoe UI',sans-serif}</style>`;
   // piso
   s += rect(0, 0, W, D, "#e3cfae");
   for (let i = 1; i < W; i++) s += `<line x1="${iso(i,0)[0]}" y1="${iso(i,0)[1]}" x2="${iso(i,D)[0]}" y2="${iso(i,D)[1]}" stroke="#d6bf9a"/>`;
-  s += rect(0, 0, 5, 4.5, "#d9cbb8") + rect(10, 0, W, 4.5, "#e8e1d6") + rect(13.6, 10.4, W, D, "#efe8de");
-  for (let x = 13.6; x < W; x += 0.8) for (let y = 10.4; y < D; y += 0.8) if ((Math.round((x - 13.6) / 0.8) + Math.round((y - 10.4) / 0.8)) % 2) s += rect(x, y, Math.min(x + 0.8, W), Math.min(y + 0.8, D), "#e4dbcc");
+  s += rect(0, 0, 5, 4.5, "#d9cbb8") + rect(10, 0, 18, 4.5, "#e8e1d6") + rect(13.6, 10.4, 18, D, "#efe8de");
+  for (let x = 13.6; x < 18; x += 0.8) for (let y = 10.4; y < D; y += 0.8) if ((Math.round((x - 13.6) / 0.8) + Math.round((y - 10.4) / 0.8)) % 2) s += rect(x, y, Math.min(x + 0.8, 18), Math.min(y + 0.8, D), "#e4dbcc");
+  s += rect(18, 0, W, 10.4, "#ece2ea") + rect(18.3, 0.3, W - 0.3, 10.1, "#efe6ee");
   s += rect(1.4, 6.6, 4.9, 10.2, "#e8d6c8") + rect(1.7, 6.9, 4.6, 9.9, "#ecdccf");
   s += rect(5.4, 4.9, 15.7, 10.3, "#d9c29d");
   // paredes
@@ -532,7 +547,9 @@ function buildScene() {
     <rect x="304" y="-92" width="74" height="44" rx="2" fill="#1d1d22"/>
     <polyline points="312,-58 326,-66 338,-62 352,-76 368,-80" fill="none" stroke="#4cd964" stroke-width="2"/>
     <rect x="312" y="-86" width="30" height="4" fill="#5b6b7a"/>
-    <rect class="win" x="390" y="-90" width="34" height="50" fill="#d9e8f2" stroke="#fff" stroke-width="4"/></g>`;
+    <rect class="win" x="390" y="-90" width="34" height="50" fill="#d9e8f2" stroke="#fff" stroke-width="4"/>
+    <rect x="446" y="-96" width="72" height="24" rx="4" fill="#7a1f3d"/><text x="452" y="-79.5" font-size="9.5" font-weight="800" fill="#fff" letter-spacing="1">MARKETING</text>
+    <rect class="win" x="452" y="-62" width="70" height="26" fill="#d9e8f2" stroke="#fff" stroke-width="3"/></g>`;
   s += `<g transform="matrix(-1 0.5 0 1 ${OX} ${OY})">
     <rect class="win" x="24" y="-90" width="70" height="50" fill="#d9e8f2" stroke="#fff" stroke-width="4"/><line x1="59" y1="-90" x2="59" y2="-40" stroke="#fff" stroke-width="3"/>
     <rect class="win" x="160" y="-90" width="96" height="50" fill="#d9e8f2" stroke="#fff" stroke-width="4"/><line x1="208" y1="-90" x2="208" y2="-40" stroke="#fff" stroke-width="3"/>
@@ -542,7 +559,7 @@ function buildScene() {
   // rótulos en el piso
   s += floorText(0.35, 4.15, "OFICINA DE ALDAIR", 17) + floorText(10.5, 4.15, "SALA DE JUNTAS", 17)
      + floorText(0.4, 6.35, "SALA DE DESCANSO", 15) + floorText(14.1, 10.95, "CAFÉ", 22)
-     + floorText(6.9, 11.15, "ZONA DE JUEGOS", 13);
+     + floorText(6.9, 11.15, "ZONA DE JUEGOS", 13) + floorText(18.4, 10.2, "MARKETING", 18);
 
   // capa de fondo (detrás de los vidrios delanteros)
   const back = [], front = [], agentsHere = agents.filter(a => LAYOUT[a.id]);
@@ -555,8 +572,10 @@ function buildScene() {
   back.push({ d: 10.5, svg: glass(10, 0, 10, 4.5) });
   back.push({ d: 14, svg: meetingRoom() });
   back.push({ d: 17.5, svg: plant(17.3, 0.3, true) });
+  back.push({ d: 18.3, svg: glass(18, 0, 18, 4.5) });
+  back.push({ d: 21.8, svg: plant(21.4, 0.4, true) });
   // vidrios delanteros con puertas
-  const glassFront = glass(0, 4.5, 3.6, 4.5) + glass(4.4, 4.5, 5, 4.5) + glass(10, 4.5, 10.6, 4.5) + glass(11.4, 4.5, W, 4.5);
+  const glassFront = glass(0, 4.5, 3.6, 4.5) + glass(4.4, 4.5, 5, 4.5) + glass(10, 4.5, 10.6, 4.5) + glass(11.4, 4.5, 18, 4.5);
   // capa delantera
   agentsHere.filter(a => LAYOUT[a.id][1] >= 4.5).forEach(a => front.push({ d: LAYOUT[a.id][0] + LAYOUT[a.id][1], svg: station(a) }));
   front.push({ d: 8.4, svg: sofa() });
@@ -574,6 +593,9 @@ function buildScene() {
   front.push({ d: 29.4, svg: cafe() });
   front.push({ d: 17.9, svg: plant(4.9, 13.2) });
   front.push({ d: 30.5, svg: plant(17.4, 13.4, true) });
+  front.push({ d: 30.2, svg: moodBoard() });
+  front.push({ d: 33.5, svg: plant(21.3, 12.9, true) });
+  front.push({ d: 31.6, svg: beanbag(20.0, 11.6, "#e07a5f") + beanbag(21.0, 12.3, "#2a9d8f") });
   back.sort((p, q) => p.d - q.d).forEach(it => s += it.svg);
   s += glassFront;
   front.sort((p, q) => p.d - q.d).forEach(it => s += it.svg);
@@ -913,6 +935,11 @@ function renderMeetings(full = false) {
 
 /* ---------- Ficha al pasar el mouse ---------- */
 function showTip(id, e) {
+  if (id === "zona-marketing") {
+    $("#tip").innerHTML = `<div class="t-h"><span style="font-size:26px">📣</span><div><b>Área de marketing</b><span class="t-s">Camila · Bruno · Mateo</span></div></div>
+      <div>Páginas web, portafolio digital, plan de marketing y contenido.</div><div class="t-hint">Clic para abrir el área</div>`;
+    return placeTip(e);
+  }
   if (id === "sala") {
     const f = meetingFocus(), up = MEET.list.filter(m => m.status === "programada").sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at));
     $("#tip").innerHTML = `<div class="t-h"><span style="font-size:26px">📅</span><div><b>Sala de juntas</b><span class="t-s">${f ? "🔴 En reunión" : "🟢 Libre"}</span></div></div>
@@ -950,6 +977,7 @@ function placeTip(e) {
 async function clickAgent(id) {
   $("#tip").hidden = true;
   if (id === "sala") { const f = meetingFocus(); return openMeetings(f ? f.id : "panel"); }
+  if (id === "zona-marketing") return openMarketing();
   if (id === "aldair") {
     const first = tasks.find(t => t.status === "necesita_ok");
     if (first) return openTask(first.id);
@@ -964,12 +992,14 @@ async function clickAgent(id) {
 
 /* ================= Composer ================= */
 const SUGG = {
-  jefe: ["¿Qué tengo pendiente hoy?", "Resúmeme mis correos de hoy", "Busca el WhatsApp oficial de Claro Empresas", "¿Qué tengo en mi calendario esta semana?", "Agenda una reunión con todos mañana a las 10", "¿La sala de juntas está libre hoy?", "Organiza mi semana para conseguir mi primer cliente"],
+  jefe: ["¿Qué tengo pendiente hoy?", "Revisa los borradores pendientes y dime cuáles están listos", "Resúmeme mis correos de hoy", "Busca el WhatsApp oficial de Claro Empresas", "¿Qué tengo en mi calendario esta semana?", "Agenda una reunión con todos mañana a las 10", "¿La sala de juntas está libre hoy?", "Organiza mi semana para conseguir mi primer cliente"],
   contenido: ["Prepárame 3 hooks para vender automatización a restaurantes", "Guion de TikTok: antes y después de automatizar un reporte", "Post de LinkedIn presentando mis servicios"],
   portafolio: ["Caso de estudio de un sistema de trámites en Flask", "Texto para la sección 'Sobre mí' de mi web"],
   prospeccion: ["Busca 10 clínicas dentales en Lima sin sistema de citas online", "¿Qué nichos en Lima necesitan automatización?"],
   propuestas: ["Propuesta: sistema de citas con recordatorios por WhatsApp para una clínica", "Cotización de una web con panel de administración"],
   mentor: ["Plan de estudio de esta semana", "¿Qué debo aprender para vender automatizaciones con IA?"],
+  marketing: ["Hazme el plan de marketing de este mes", "¿Cómo consigo mis primeros 3 clientes?", "Optimiza mi perfil de Google Business y LinkedIn"],
+  web: ["Arma mi portafolio digital", "Crea una landing de servicios de automatización", "Mejora el diseño de mi portafolio"],
   admin: ["Revisa si algún cliente respondió sobre pagos", "Correo amable para cobrar una factura vencida", "Checklist para iniciar un proyecto con un cliente"],
 };
 function setTarget(id) {
@@ -1014,7 +1044,7 @@ function renderInbox() {
   $("#tasks").innerHTML = list.length ? list.map(t => { const a = agentOf(t.agent);
     return `<div class="task" data-id="${t.id}">${avatar(t.agent, 34)}<div class="tb">
       <div class="tm"><span>${esc(a.nombre)}${t.source === "cron" ? " · 🔁 rutina" : t.source === "reunion" ? " · 📅 reunión" : ""}</span><span>${ago(t.updated_at || t.created_at)}</span></div>
-      <div class="tt">${esc(t.title)}</div><span class="pill ${t.status}">${STATES[t.status] || t.status}</span></div></div>`; }).join("")
+      <div class="tt">${esc(t.title)}</div><span class="pill ${t.status}">${STATES[t.status] || t.status}</span>${t.decided_by === "sofia" ? ` <span class="pill sofia-p">✓ Sofía</span>` : t.decision_note && t.status === "necesita_ok" ? ` <span class="pill sofia-p">📝 nota de Sofía</span>` : ""}</div></div>`; }).join("")
     : `<div class="empty"><div class="big">${tab === "necesita_ok" ? "🎉" : "📭"}</div>${tab === "necesita_ok" ? "Nada esperando tu OK" : "Nada por aquí"}</div>`;
   $("#tasks").querySelectorAll(".task").forEach(el => el.onclick = () => openTask(+el.dataset.id));
 }
@@ -1040,10 +1070,10 @@ async function openTask(id) {
 }
 function closeDrawer() {
   resetViews(); document.body.classList.remove("drawer-open"); $("#drawer").classList.remove("open"); $("#drawer").setAttribute("aria-hidden", "true");
-  setTimeout(() => { if (!current && !meetView && !connView && !chatView && !setView) $("#drawerBg").hidden = true; }, 250);
+  setTimeout(() => { if (!current && !meetView && !connView && !chatView && !setView && !mktView) $("#drawerBg").hidden = true; }, 250);
 }
 $("#drawerBg").onclick = closeDrawer;
-document.addEventListener("keydown", e => { if (e.key === "Escape" && (current || meetView || connView || chatView || setView)) closeDrawer(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && (current || meetView || connView || chatView || setView || mktView)) closeDrawer(); });
 
 async function loadCurrent() {
   if (!current) return;
@@ -1074,6 +1104,7 @@ function renderDrawer(t) {
     if (t.feedback && t.output) body += `<div class="note">✨ Versión corregida con tu pedido: “${esc(t.feedback)}”</div>`;
     if (t.output) body += msgAgent(t);
     if (t.proposals?.length) body += proposalsBlock(t);
+    if (t.decision_note) body += `<div class="note sofia">${avatar("jefe", 22)} <span>${t.decided_by === "sofia" ? "<b>Aprobado por Sofía:</b> " : ""}${esc(t.decision_note)}</span></div>`;
     if (t.status === "error") body += `<div class="note err">⚠ ${esc(t.error)}</div>`;
   }
   $("#dBody").innerHTML = body;
@@ -1090,7 +1121,7 @@ function renderDrawer(t) {
     <div class="d-actions"><button class="ok" id="aBtn">✓ Aprobar${editMode ? " con mis cambios" : ""}</button><button class="ghost" id="rjBtn">Rechazar</button>
       <span class="sp"></span><span class="muted" style="font-size:12px">Nada se envía sin tu OK</span></div>`;
   else if (working) foot = `<div class="d-actions muted">${avatar(t.agent, 22)} ${esc(a.nombre)} está trabajando en esto…</div>`;
-  else if (t.status === "aprobado") foot = `<div class="done-banner">✓ Aprobado ${ago(t.updated_at)} <span class="sp" style="flex:1"></span><button class="ghost sm" id="cpBtn">📋 Copiar texto final</button></div>`;
+  else if (t.status === "aprobado") foot = `<div class="done-banner">✓ Aprobado${t.decided_by === "sofia" ? " por Sofía" : ""} ${ago(t.updated_at)} <span class="sp" style="flex:1"></span><button class="ghost sm" id="cpBtn">📋 Copiar texto final</button></div>`;
   else if (t.status === "error") foot = `<div class="d-actions"><button id="retryBtn">↻ Reintentar</button><button class="ghost" id="rjBtn">Descartar</button></div>`;
   else if (t.status === "rechazado") foot = `<div class="d-actions"><span class="muted">Rechazada</span><span class="sp"></span><button class="ghost" id="againBtn">↻ Volver a encargar</button></div>`;
   $("#dFoot").innerHTML = foot;
@@ -1101,7 +1132,7 @@ function renderDrawer(t) {
     act(() => api(`/api/tasks/${t.id}/revise`, { method: "POST", body: JSON.stringify({ feedback: f }) }), () => { say(t.agent, "¡Lo corrijo! ✍️"); fb.value = ""; }); });
   document.querySelectorAll(".pmode").forEach(x => x.addEventListener("change", approveLabel)); approveLabel();
   $("#aBtn")?.addEventListener("click", e => { const out = editMode ? $("#editOut").value : null;
-    const execute = [...document.querySelectorAll(".pmode")].filter(x => x.value !== "skip").map(x => ({ index: +x.dataset.i, mode: x.value === "send" ? "send" : "draft" }));
+    const execute = [...document.querySelectorAll(".pmode")].filter(x => x.value !== "skip").map(x => ({ index: +x.dataset.i, mode: x.value }));
     let res = null;
     act(async () => { res = await api(`/api/tasks/${t.id}/approve`, { method: "POST", body: JSON.stringify({ output: out, execute }) }); }, () => {
       confetti(e.target); say(t.agent, "¡Gracias! 🙌");
@@ -1116,7 +1147,14 @@ function renderDrawer(t) {
 function proposalsBlock(t) {
   const done = t.status === "aprobado";
   return `<div class="acta"><h4>📎 Acciones propuestas</h4>${t.proposals.map((p, i) => {
-    const r = (t.results || []).find(x => x.index === i), mail = p.tipo === "correo";
+    const r = (t.results || []).find(x => x.index === i), mail = p.tipo === "correo", page = p.tipo === "pagina";
+    if (page) {
+      const ctrlP = done ? (r ? `<span class="pill ${r.ok ? "aprobado" : "error"}">${r.ok ? "✓ publicada" : "⚠ falló"}</span>` : `<span class="pill rechazado">sin publicar</span>`)
+        : t.status !== "necesita_ok" ? "" : `<select class="pmode" data-i="${i}"><option value="publish">Publicar al aprobar</option><option value="skip">Dejar en borrador</option></select>`;
+      return `<div class="prop"><div class="p-h"><span class="p-t">🌐 Página: <b>${esc(p.titulo)}</b><span class="muted small">se publica en ${location.origin}/p/${esc(p.slug)}</span></span>${ctrlP}</div>
+        <div class="d-actions" style="margin-top:6px"><a class="btnlink" href="/preview/${encodeURIComponent(p.slug)}" target="_blank">👁 Ver vista previa ↗</a>
+        ${r?.ok ? `<a class="btnlink" href="/p/${encodeURIComponent(p.slug)}" target="_blank">🌐 Abrir publicada ↗</a>` : ""}</div></div>`;
+    }
     const title = mail ? `✉️ Correo a <b>${esc(p.para)}</b>` : `📅 Evento: <b>${esc(p.titulo)}</b>`;
     const sub = mail ? `Asunto: ${esc(p.asunto)}${p.responder_a ? " · en respuesta a un correo" : ""}${p.cc ? ` · cc: ${esc(p.cc)}` : ""}`
       : `${whenText(p.inicio)}${p.invitados?.length ? ` · invitados: ${esc(p.invitados.join(", "))}` : ""}`;
@@ -1132,7 +1170,8 @@ function proposalsBlock(t) {
 function approveLabel() {
   const n = [...document.querySelectorAll(".pmode")].filter(x => x.value !== "skip").length;
   const send = [...document.querySelectorAll(".pmode")].some(x => x.value === "send");
-  if ($("#aBtn")) $("#aBtn").textContent = n ? `✓ Aprobar y ${send ? "enviar" : "ejecutar"} (${n})` : `✓ Aprobar${editMode ? " con mis cambios" : ""}`;
+  const pub = [...document.querySelectorAll(".pmode")].some(x => x.value === "publish");
+  if ($("#aBtn")) $("#aBtn").textContent = n ? `✓ Aprobar y ${send ? "enviar" : pub ? "publicar" : "ejecutar"} (${n})` : `✓ Aprobar${editMode ? " con mis cambios" : ""}`;
 }
 async function act(fn, after) {
   try { await fn(); editMode = false; currentKey = ""; if (after) after(); await refresh(); }
@@ -1145,7 +1184,8 @@ function openConnections() { resetViews(); connView = true; showDrawer(); render
 const GLOGO = `<svg viewBox="0 0 48 48" width="30" height="30"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.6 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.8-6C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.4 0-11.7-4.1-13.6-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>`;
 const GTOOLS = { jefe: "lee tu correo y calendario · propone correos y eventos", admin: "lee correos y calendario · propone correos de cobro",
   propuestas: "lee correos · propone envío de cotizaciones", prospeccion: "lee correos · propone mensajes a prospectos",
-  portafolio: "lee correos · lee tu web o portafolio si le pasas el link", mentor: "ve tu calendario para planificar", contenido: "—" };
+  portafolio: "lee correos · lee tu web o portafolio si le pasas el link",
+  marketing: "internet · ve tus páginas web", web: "crea páginas web (se publican con tu OK)", mentor: "ve tu calendario para planificar", contenido: "—" };
 async function renderConnections() {
   if (!connView) return;
   let g, web;
@@ -1192,8 +1232,8 @@ async function renderConnections() {
 })();
 
 /* ================= Chats ================= */
-let chatTimer = null, chatView = null, chatTab = "interno", chatKey = "", setView = false, clientChats = null;
-function resetViews() { current = null; meetView = null; connView = false; chatView = null; setView = false; }
+let chatCur = null, chatTimer = null, chatView = null, chatTab = "interno", chatKey = "", setView = false, clientChats = null;
+function resetViews() { current = null; meetView = null; connView = false; chatView = null; setView = false; mktView = false; }
 function openChats(view = "list") { resetViews(); chatView = view; chatKey = ""; showDrawer(); renderChat(true); }
 async function startChat(agent, content) {
   try {
@@ -1251,15 +1291,15 @@ async function renderChat(full = false) {
     + (c.task_id ? `<div class="live ok-live" data-tid="${c.task_id}">📄 <b>${client ? "Cotización lista para revisar" : `${esc(a.nombre)} entregó un borrador`}</b><span class="sp"></span>Revisar →</div>` : "");
   $("#dBody").querySelector("[data-tid]")?.addEventListener("click", e => openTask(+e.currentTarget.dataset.tid));
   $("#dBody").scrollTop = $("#dBody").scrollHeight;
-  if (client) { $("#dFoot").innerHTML = `<div class="muted small">👀 Conversación de tu cliente con ${esc(a.nombre)}. Cuando registre la cotización, te llegará a la bandeja para tu OK.</div>`; return; }
-  const keep = $("#chText")?.value || "";
-  $("#dFoot").innerHTML = `<div class="fb-row"><textarea id="chText" rows="1" placeholder="Escribe a ${esc(a.nombre)}… (Enter para enviar)"></textarea><button id="chSend" ${c.busy ? "disabled" : ""}>Enviar ➤</button></div>`;
-  $("#chText").value = keep; grow($("#chText"));
+  if (client) { chatCur = c; $("#dFoot").innerHTML = `<div class="muted small">👀 Conversación de tu cliente con ${esc(a.nombre)}. Cuando registre la cotización, te llegará a la bandeja para tu OK.</div>`; return; }
+  chatCur = c;
+  if ($("#chText")?.dataset.cid === String(c.id)) { $("#chSend").disabled = c.busy; return; }  // no tocar la caja mientras escribes
+  $("#dFoot").innerHTML = `<div class="fb-row"><textarea id="chText" data-cid="${c.id}" rows="1" placeholder="Escribe a ${esc(a.nombre)}… (Enter para enviar)"></textarea><button id="chSend" ${c.busy ? "disabled" : ""}>Enviar ➤</button></div>`;
   const send = async () => {
-    const v = $("#chText").value.trim(); if (!v) return;
-    if (c.busy) return toast({ title: `${a.nombre} todavía está escribiendo…`, body: "Tu mensaje sigue en la caja; envíalo en un momento." });
+    const cur = chatCur, v = $("#chText").value.trim(); if (!v) return;
+    if (cur.busy) return toast({ title: `${agentOf(cur.agent).nombre} todavía está escribiendo…`, body: "Tu mensaje sigue en la caja; envíalo en un momento." });
     $("#chSend").disabled = true;
-    try { await api(`/api/chats/${c.id}/messages`, { method: "POST", body: JSON.stringify({ content: v }) }); $("#chText").value = ""; chatKey = ""; renderChat(true); }
+    try { await api(`/api/chats/${cur.id}/messages`, { method: "POST", body: JSON.stringify({ content: v }) }); $("#chText").value = ""; grow($("#chText")); chatKey = ""; renderChat(); }
     catch (e) { toast({ title: "No se pudo enviar", body: e.message }); $("#chSend").disabled = false; }
   };
   $("#chSend").onclick = send;
@@ -1280,6 +1320,39 @@ async function watchClients() {
   } catch (e) {}
 }
 
+/* ================= Área de marketing ================= */
+let mktView = false;
+async function openMarketing() { resetViews(); mktView = true; showDrawer(); renderMarketing(); }
+async function renderMarketing() {
+  if (!mktView) return;
+  const ps = await api("/api/pages");
+  $("#dHead").innerHTML = `<span class="av" style="width:44px;height:44px;background:#fbe3dc;display:grid;place-items:center;font-size:22px">📣</span>
+    <div class="who"><b>Área de marketing</b><span class="muted">Camila · Bruno · Mateo</span></div><button class="x" title="Cerrar (Esc)">✕</button>`;
+  $("#dHead .x").onclick = closeDrawer;
+  const team = ["marketing", "web", "contenido"].map(id => { const a = agentOf(id);
+    return `<div class="act">${avatar(id, 30)}<span style="flex:1"><b>${esc(a.nombre)}</b><br><span class="muted small">${esc(a.rol)}</span></span>
+      <button class="ghost sm" data-chat="${id}">💬 Chatear</button></div>`; }).join("");
+  const quick = [["web", "Arma mi portafolio digital con mis servicios, mis proyectos aprobados y un botón para cotizar"],
+                 ["web", "Crea una landing de servicios de automatización para pymes de Lima"],
+                 ["marketing", "Hazme el plan de marketing de este mes para conseguir mis primeros 3 clientes"],
+                 ["marketing", "¿Cómo optimizo mi perfil de Google Business y LinkedIn?"]];
+  $("#dBody").innerHTML = `<div class="acta"><h4>Equipo</h4>${team}</div>
+    <div class="acta"><h4>🌐 Páginas web</h4>${ps.length ? ps.map(p => `<div class="prop"><div class="p-h"><span class="p-t"><b>${esc(p.title || p.slug)}</b>
+        <span class="muted small">/p/${esc(p.slug)} · ${p.published ? (p.pending_changes ? "publicada · hay cambios sin publicar" : "publicada") : "borrador"} · ${ago(p.updated_at)}</span></span>
+        <span class="pill ${p.published ? "aprobado" : "pendiente"}">${p.published ? "en línea" : "borrador"}</span></div>
+        <div class="d-actions" style="margin-top:8px"><a class="btnlink" href="/preview/${encodeURIComponent(p.slug)}" target="_blank">👁 Vista previa</a>
+        ${p.published ? `<a class="btnlink" href="/p/${encodeURIComponent(p.slug)}" target="_blank">🌐 Ver publicada</a><button class="ghost sm" data-copy="${location.origin}/p/${esc(p.slug)}">Copiar link</button>` : ""}
+        <span class="sp"></span>${!p.published || p.pending_changes ? `<button class="ok sm" data-pub="${p.id}">Publicar</button>` : `<button class="ghost sm" data-unpub="${p.id}">Despublicar</button>`}</div></div>`).join("")
+      : `<div class="muted small">Aún no hay páginas. Pídele a Bruno tu portafolio 👇</div>`}</div>
+    <div class="acta"><h4>Ideas para empezar</h4>${quick.map(([id, q]) => `<div class="act" data-q="${esc(q)}" data-a="${id}">${avatar(id, 24)}<span>${esc(q)}</span></div>`).join("")}</div>`;
+  $("#dFoot").innerHTML = `<div class="muted small">🔒 Las páginas se publican solo con tu OK. Se muestran sin scripts, así no pueden tocar tu oficina.</div>`;
+  $("#dBody").querySelectorAll("[data-chat]").forEach(b => b.onclick = () => { setTarget(b.dataset.chat); openChats("list"); });
+  $("#dBody").querySelectorAll("[data-q]").forEach(el => el.onclick = () => startChat(el.dataset.a, el.dataset.q));
+  $("#dBody").querySelectorAll("[data-pub]").forEach(b => b.onclick = () => act(() => api(`/api/pages/${b.dataset.pub}/publish`, { method: "POST" }), () => { confetti(b); renderMarketing(); }));
+  $("#dBody").querySelectorAll("[data-unpub]").forEach(b => b.onclick = () => act(() => api(`/api/pages/${b.dataset.unpub}/unpublish`, { method: "POST" }), renderMarketing));
+  $("#dBody").querySelectorAll("[data-copy]").forEach(b => b.onclick = () => { navigator.clipboard.writeText(b.dataset.copy); b.textContent = "✓"; });
+}
+
 /* ================= Perfil y tarifas ================= */
 async function openSettings() { resetViews(); setView = true; showDrawer(); renderSettings(); }
 async function renderSettings() {
@@ -1298,13 +1371,19 @@ async function renderSettings() {
       <div class="muted small">Un link para tu web o redes. Valeria atiende y te deja la cotización para aprobar.</div></div>
       <label class="switch"><input type="checkbox" id="sPubOn" ${st.chat_publico === "1" ? "checked" : ""}><span></span></label></div>
       <div class="fb-row"><code class="copy" style="flex:1;padding:8px">${esc(link)}</code><button class="ghost sm" id="cpLink">Copiar link</button><a class="ghost sm btnlink" href="/cotizar" target="_blank">Abrir ↗</a></div>
-      <label class="when"><input type="checkbox" id="sRangos" ${st.mostrar_rangos === "1" ? "checked" : ""}> Valeria puede dar un <b>rango de precio aproximado</b> en el chat</label></div></div>`;
+      <label class="when"><input type="checkbox" id="sRangos" ${st.mostrar_rangos === "1" ? "checked" : ""}> Valeria puede dar un <b>rango de precio aproximado</b> en el chat</label></div>
+    <div class="gcard"><div class="g-h">${avatar("jefe", 30)}<div><b>Delegar en Sofía</b>
+      <div class="muted small">Cuando un agente termina, Sofía lo revisa: aprueba lo interno, pide correcciones (1 vez) o te deja una nota. Correos, eventos, páginas públicas y clientes siempre esperan tu OK.</div></div>
+      <label class="switch"><input type="checkbox" id="sDeleg" ${st.delegar_sofia === "1" ? "checked" : ""}><span></span></label></div>
+      <label class="lbl">Tus reglas para Sofía</label>
+      <textarea id="sReglas" rows="4" placeholder="- Aprueba posts y planes si no inventan datos y suenan a mi marca&#10;- Las cotizaciones de más de S/ 3,000 déjamelas a mí&#10;- Si algo menciona a Nexus, no lo apruebes">${esc(st.reglas_sofia)}</textarea></div></div>`;
   $("#dFoot").innerHTML = `<div class="d-actions"><button class="ok" id="sSave">Guardar</button><span class="sp"></span><span class="muted small">Se aplica desde el siguiente mensaje</span></div>`;
-  ["sServ", "sPub", "sTar"].forEach(id => grow($("#" + id)));
+  ["sServ", "sPub", "sTar", "sReglas"].forEach(id => grow($("#" + id)));
   $("#cpLink").onclick = e => { navigator.clipboard.writeText(link); e.target.textContent = "✓ Copiado"; };
   $("#sSave").onclick = () => act(() => api("/api/settings", { method: "PUT", body: JSON.stringify({
     marca: $("#sMarca").value.trim(), servicios: $("#sServ").value, publico: $("#sPub").value, tarifas: $("#sTar").value,
-    chat_publico: $("#sPubOn").checked ? "1" : "0", mostrar_rangos: $("#sRangos").checked ? "1" : "0" }) }),
+    chat_publico: $("#sPubOn").checked ? "1" : "0", mostrar_rangos: $("#sRangos").checked ? "1" : "0",
+    delegar_sofia: $("#sDeleg").checked ? "1" : "0", reglas_sofia: $("#sReglas").value }) }),
     () => { toast({ title: "Perfil guardado ✓", body: "Tus agentes ya lo usan" }); say("propuestas", "¡Anotado! 📝"); });
 }
 
@@ -1335,6 +1414,10 @@ function detectChanges() {
       toast({ id: t.agent, title: `${a.nombre} terminó`, body: t.title, action: { label: "Revisar", fn: () => openTask(t.id) } });
       say(t.agent, "¡Listo! ✅", 2500);
       setTimeout(() => document.querySelector(`.task[data-id="${t.id}"]`)?.classList.add("flash"), 50);
+    }
+    if (t.status === "aprobado" && t.decided_by === "sofia" && before && before !== "aprobado") {
+      toast({ id: "jefe", title: `Sofía aprobó: ${t.title}`, body: t.decision_note || "", action: { label: "Ver", fn: () => openTask(t.id) } });
+      say("jefe", "✅ Aprobado", 2500);
     }
     if (t.status === "error" && before && before !== "error") toast({ id: t.agent, title: `${agentOf(t.agent).nombre} tuvo un problema`, body: t.error || t.title, action: { label: "Ver", fn: () => openTask(t.id) } });
   });

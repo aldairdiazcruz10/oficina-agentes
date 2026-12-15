@@ -36,6 +36,9 @@ class Task(Base):
     source: Mapped[str] = mapped_column(String(20), default="manual")  # manual | cron
     proposals: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON: acciones propuestas (correo, evento)
     results: Mapped[str | None] = mapped_column(Text, nullable=True)    # JSON: resultado al ejecutarlas
+    decided_by: Mapped[str | None] = mapped_column(String(40), nullable=True)   # aldair | sofia
+    decision_note: Mapped[str | None] = mapped_column(Text, nullable=True)      # motivo / nota de Sofía
+    sofia_reviews: Mapped[int | None] = mapped_column(nullable=True, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 
@@ -52,6 +55,8 @@ class Task(Base):
             "source": self.source,
             "proposals": __import__("json").loads(self.proposals) if self.proposals else [],
             "results": __import__("json").loads(self.results) if self.results else [],
+            "decided_by": self.decided_by,
+            "decision_note": self.decision_note,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
@@ -111,6 +116,26 @@ class Integration(Base):
     token_enc: Mapped[str] = mapped_column(Text)
     scopes: Mapped[str] = mapped_column(Text, default="")
     connected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Page(Base):
+    """Páginas web que arma Bruno. Se ven en vista previa y se publican con el OK de Aldair."""
+    __tablename__ = "pages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    slug: Mapped[str] = mapped_column(String(80), unique=True, index=True)
+    title: Mapped[str] = mapped_column(String(200), default="")
+    html_draft: Mapped[str] = mapped_column(Text, default="")
+    html_published: Mapped[str | None] = mapped_column(Text, nullable=True)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+    def to_dict(self) -> dict:
+        def iso(dt):
+            return (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).isoformat() if dt else None
+        return {"id": self.id, "slug": self.slug, "title": self.title, "published": self.html_published is not None,
+                "pending_changes": self.html_published is not None and self.html_published != self.html_draft,
+                "published_at": iso(self.published_at), "updated_at": iso(self.updated_at), "size": len(self.html_draft or "")}
 
 
 class Setting(Base):
@@ -180,9 +205,10 @@ def migrate() -> None:
     from sqlalchemy import inspect, text
     cols = {c["name"] for c in inspect(engine).get_columns("tasks")}
     with engine.begin() as conn:
-        for name in ("proposals", "results"):
+        for name, typ in (("proposals", "TEXT"), ("results", "TEXT"), ("decided_by", "VARCHAR(40)"),
+                          ("decision_note", "TEXT"), ("sofia_reviews", "INTEGER")):
             if name not in cols:
-                conn.execute(text(f"ALTER TABLE tasks ADD COLUMN {name} TEXT"))
+                conn.execute(text(f"ALTER TABLE tasks ADD COLUMN {name} {typ}"))
 
 
 def init_db() -> None:
