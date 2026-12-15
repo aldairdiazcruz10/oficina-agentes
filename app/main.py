@@ -334,7 +334,8 @@ def integrations():
     from .config import WEB_ACCESS
     import os
     return {"google": google.status(), "web": {"enabled": WEB_ACCESS},
-            "render": {"configured": bool(os.getenv("RENDER_API_KEY"))}, "neon": {"configured": bool(os.getenv("NEON_API_KEY"))}}
+            "render": {"configured": bool(os.getenv("RENDER_API_KEY"))}, "neon": {"configured": bool(os.getenv("NEON_API_KEY"))},
+            "github": {"configured": bool(os.getenv("GITHUB_TOKEN")), "repos": os.getenv("GITHUB_REPOS", "")}}
 
 
 @app.get("/auth/google/start")

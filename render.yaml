@@ -23,6 +23,8 @@ services:
         sync: false
       - key: NEON_API_KEY          # opcional: Martín revisa Neon
         sync: false
+      - key: GITHUB_TOKEN          # opcional: Elena y Bruno proponen cambios como PR
+        sync: false
       - key: RUN_INLINE
         value: "1"
       - key: WEB_ACCESS        # 1 = los agentes pueden buscar y leer en internet

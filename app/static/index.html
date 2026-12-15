@@ -1249,6 +1249,13 @@ function proposalsBlock(t) {
         <div class="d-actions" style="margin-top:6px"><a class="btnlink" href="/preview/${encodeURIComponent(p.slug)}" target="_blank">👁 Ver vista previa ↗</a>
         ${r?.ok ? `<a class="btnlink" href="/p/${encodeURIComponent(p.slug)}" target="_blank">🌐 Abrir publicada ↗</a>` : ""}</div></div>`;
     }
+    if (p.tipo === "pr") {
+      const ctrlG = done ? (r ? `<span class="pill ${r.ok ? "aprobado" : "error"}">${r.ok ? "✓ hecho" : "⚠ falló"}</span>` : `<span class="pill rechazado">PR abierto</span>`)
+        : t.status !== "necesita_ok" ? "" : `<select class="pmode" data-i="${i}"><option value="merge">Fusionar y desplegar al aprobar</option><option value="skip">Dejar el PR abierto</option><option value="close">Cerrar el PR</option></select>`;
+      return `<div class="prop"><div class="p-h"><span class="p-t">🔀 PR #${p.number} en <b>${esc(p.repo)}</b><span class="muted small">${esc(p.titulo)} · ${p.archivos?.length || 0} archivo(s): ${esc((p.archivos || []).slice(0, 4).join(", "))}${(p.archivos || []).length > 4 ? "…" : ""}</span></span>${ctrlG}</div>
+        ${r ? `<div class="small ${r.ok ? "ok-t" : "err-t"}">${esc(r.msg)}</div>` : ""}
+        <div class="d-actions" style="margin-top:6px"><a class="btnlink" href="${esc(p.url)}/files" target="_blank" rel="noopener">👀 Ver los cambios en GitHub ↗</a></div></div>`;
+    }
     if (p.tipo === "redeploy") {
       const ctrlR = done ? (r ? `<span class="pill ${r.ok ? "aprobado" : "error"}">${r.ok ? "✓ iniciado" : "⚠ falló"}</span>` : `<span class="pill rechazado">no ejecutado</span>`)
         : t.status !== "necesita_ok" ? "" : `<select class="pmode" data-i="${i}"><option value="run">Redesplegar al aprobar</option><option value="skip">No redesplegar</option></select>`;
@@ -1270,7 +1277,7 @@ function proposalsBlock(t) {
 function approveLabel() {
   const n = [...document.querySelectorAll(".pmode")].filter(x => x.value !== "skip").length;
   const send = [...document.querySelectorAll(".pmode")].some(x => x.value === "send");
-  const pub = [...document.querySelectorAll(".pmode")].some(x => x.value === "publish");
+  const pub = [...document.querySelectorAll(".pmode")].some(x => x.value === "publish" || x.value === "merge");
   if ($("#aBtn")) $("#aBtn").textContent = n ? `✓ Aprobar y ${send ? "enviar" : pub ? "publicar" : "ejecutar"} (${n})` : `✓ Aprobar${editMode ? " con mis cambios" : ""}`;
 }
 async function act(fn, after) {
@@ -1285,8 +1292,8 @@ const GLOGO = `<svg viewBox="0 0 48 48" width="30" height="30"><path fill="#EA43
 const GTOOLS = { jefe: "lee tu correo y calendario · propone correos y eventos", admin: "lee correos y calendario · propone correos de cobro",
   propuestas: "lee correos · propone envío de cotizaciones", prospeccion: "lee correos · propone mensajes a prospectos",
   portafolio: "lee correos · lee tu web o portafolio si le pasas el link",
-  marketing: "internet · ve tus páginas web", web: "crea páginas web (se publican con tu OK)", mentor: "ve tu calendario para planificar", contenido: "—",
-  soporte: "internet · lee tus capturas y archivos", dev: "internet · lee tu código, trazas y capturas · lee logs y despliegues de Render (solo lectura)", devops: "revisa Render, Neon y la salud de tu oficina · propone redespliegues" };
+  marketing: "internet · ve tus páginas web", web: "crea páginas web (se publican con tu OK) · GitHub: cambios como PR", mentor: "ve tu calendario para planificar", contenido: "—",
+  soporte: "internet · lee tus capturas y archivos", dev: "internet · lee tu código, trazas y capturas · logs de Render (solo lectura) · GitHub: cambios como PR", devops: "revisa Render, Neon y la salud de tu oficina · propone redespliegues" };
 async function renderConnections() {
   if (!connView) return;
   let g, web, st;
@@ -1321,6 +1328,14 @@ async function renderConnections() {
         <li><b>Render:</b> dashboard.render.com → tu foto → <b>Account Settings → API Keys → Create API Key</b>. Pégala en Render → Environment como <code>RENDER_API_KEY</code>.</li>
         <li><b>Neon:</b> console.neon.tech → <b>Account settings → API keys → Create</b>. Pégala como <code>NEON_API_KEY</code>. Si tu cuenta usa organización, agrega también <code>NEON_ORG_ID</code> (lo ves en la URL de tu organización).</li>
         <li>Guarda y espera el redespliegue. Martín nunca cambia nada sin tu OK.</li></ol></details></div>
+    <div class="gcard"><div class="g-h"><span style="font-size:26px">🐙</span><div><b>GitHub</b><div class="muted small">Elena y Bruno leen tus repos y proponen cambios como Pull Request. Se fusiona (y Render despliega) solo con tu OK.</div></div>
+      <span class="pill ${st.github?.configured ? "aprobado" : "rechazado"}">${st.github?.configured ? "conectado" : "sin token"}</span></div>
+      <details class="guide"><summary><b>Cómo conectarlo</b></summary><ol>
+        <li>En GitHub: tu foto → <b>Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</b>.</li>
+        <li>Nombre: <i>oficina-agentes</i>. Expiración: la que prefieras (puedes renovarlo).</li>
+        <li><b>Repository access → Only select repositories</b> y elige solo los repos que quieras que toquen.</li>
+        <li><b>Permissions → Repository permissions</b>: <b>Contents: Read and write</b> y <b>Pull requests: Read and write</b>. Nada más.</li>
+        <li>Genera el token, cópialo y pégalo en Render → Environment como <code>GITHUB_TOKEN</code>.</li></ol></details></div>
     <div class="gcard"><div class="g-h"><span style="font-size:26px">💬</span><div><b>WhatsApp</b><div class="muted small">Próximamente · requiere WhatsApp Business (API oficial de Meta)</div></div><span class="pill">pronto</span></div></div>`;
   $("#dFoot").innerHTML = `<div class="muted small">🔒 Los agentes solo <b>leen</b>. Enviar un correo o crear un evento siempre pasa por tu OK al aprobar el borrador.</div>`;
   $("#gConnect")?.addEventListener("click", () => location.href = "/auth/google/start");
@@ -1481,6 +1496,7 @@ async function renderTI() {
                  ["soporte", "La impresora de la oficina no imprime desde mi laptop"],
                  ["dev", "Tengo este error en mi app Flask, te pego la traza"],
                  ["dev", "Revisa este código y dime qué mejorarías (te lo adjunto)"],
+                 ["dev", "En mi repo sistema-tramites-flask, agrega una página de contacto con el mismo diseño"],
                  ["devops", "Revisa si mi oficina en Render está bien y cuánto ocupa la base de datos"],
                  ["devops", "¿Por qué mi servicio de Render tarda en cargar? Revisa los logs"]];
   $("#dBody").innerHTML = `<div class="acta"><h4>Equipo</h4>${team}</div>

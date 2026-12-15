@@ -56,6 +56,14 @@ def build(agent_id: str, proposals: list, session=None) -> tuple[str, list, dict
             extra += ("\nTienes acceso de SOLO LECTURA a Render y Neon para depurar errores con los logs reales. "
                       "Si el problema es de infraestructura (caídas, memoria, despliegues), recomienda pasárselo a Martín.")
 
+    if agent_id in ("dev", "web"):  # GitHub: leer repos y proponer cambios como PR
+        from . import github
+        if github.configured():
+            tools += github.T
+            gh = github.make_handler(proposals)
+            handlers.update({t["name"]: gh for t in github.T})
+            extra += github.PROMPT.format(jefe=jefe)
+
     from . import memory  # todos pueden guardar datos estables en la memoria compartida
     from .agents import AGENTS
     tools.append(memory.T_RECORDAR)

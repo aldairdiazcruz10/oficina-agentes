@@ -374,3 +374,56 @@ def test_elena_solo_lectura():
     assert {"render_logs", "render_despliegues", "estado_oficina"} <= names("dev")
     assert "proponer_redespliegue" not in names("dev") and "proponer_redespliegue" in names("devops")
     assert "render_logs" not in names("web")
+
+
+def test_github_pr(monkeypatch):
+    import base64
+    import json
+
+    from app import github
+    from app.db import SessionLocal, Task
+
+    monkeypatch.setenv("GITHUB_TOKEN", "x")
+    calls = []
+
+    def fake(method, path, **kw):
+        calls.append((method, path, kw.get("json")))
+        if path == "/repos/yo/web":
+            return {"default_branch": "main"}
+        if path.endswith("/git/ref/heads/main"):
+            return {"object": {"sha": "abc"}}
+        if "/contents/" in path and method == "GET":
+            if "templates/base.html" in path:
+                return {"sha": "s1", "size": 10, "content": base64.b64encode(b"<html>base</html>").decode()}
+            raise RuntimeError("404")
+        if path == "/repos/yo/web/pulls" and method == "POST":
+            return {"number": 7, "html_url": "https://github.com/yo/web/pull/7"}
+        if path == "/repos/yo/web/pulls/7" and method == "GET":
+            return {"head": {"ref": "agentes/x"}}
+        return {}
+    monkeypatch.setattr(github, "_gh", fake)
+
+    assert github.read_file("yo/web", "templates/base.html") == "<html>base</html>"
+    props = []
+    h = github.make_handler(props)
+    out = h("github_proponer_cambios", {"repo": "yo/web", "titulo": "Página de contacto", "descripcion": "Agrega /contacto",
+                                        "archivos": [{"ruta": "templates/contacto.html", "contenido": "<h1>Contacto</h1>"},
+                                                     {"ruta": "templates/base.html", "contenido": "<html>nuevo</html>"}]})
+    assert "PR #7" in out and props[0]["tipo"] == "pr" and props[0]["branch"].startswith("agentes/")
+    puts = [c for c in calls if c[0] == "PUT"]
+    assert all(c[2]["branch"].startswith("agentes/") for c in puts)          # nunca en main
+    assert "sha" in puts[1][2] and "sha" not in puts[0][2]                  # nuevo vs existente
+    assert "No se permite" in h("github_proponer_cambios", {"repo": "yo/web", "titulo": "x", "descripcion": "y",
+                                                            "archivos": [{"ruta": ".env", "contenido": "SECRET=1"}]})
+    monkeypatch.setenv("GITHUB_REPOS", "yo/otro")
+    assert "no está permitido" in h("github_leer", {"repo": "yo/web", "ruta": "a"})
+    monkeypatch.delenv("GITHUB_REPOS")
+
+    with TestClient(app) as c:
+        t = c.post("/api/tasks", json={"agent": "dev", "instructions": "agrega contacto"}).json()
+        with SessionLocal() as s:
+            s.get(Task, t["id"]).proposals = json.dumps(props)
+            s.commit()
+        t = c.post(f"/api/tasks/{t['id']}/approve", json={"execute": [{"index": 0, "mode": "merge"}]}).json()
+        assert t["results"][0]["ok"] and "fusionado" in t["results"][0]["msg"]
+        assert ("PUT", "/repos/yo/web/pulls/7/merge", {"merge_method": "squash"}) in calls
