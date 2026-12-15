@@ -20,6 +20,21 @@ def recent_work(session, agent_id: str, exclude: int | None = None) -> str:
                   "dilo con honestidad y continúa el trabajo.")
 
 
+def assigned_work(session, lead: str) -> str:
+    """Encargos que este jefe de área asignó a su equipo, para que pueda dar seguimiento."""
+    from .agents import AGENTS
+    mark = f"(Encargo asignado por {AGENTS[lead].nombre}.)"
+    rows = session.scalars(select(Task).where(Task.source == "delegado", Task.instructions.contains(mark))
+                           .order_by(Task.created_at.desc()).limit(6)).all()
+    if not rows:
+        return ""
+    out = "\n\nEncargos que TÚ asignaste a tu equipo (del más nuevo al más antiguo):"
+    for t in rows:
+        quien = AGENTS[t.agent].nombre if t.agent in AGENTS else t.agent
+        out += f"\n- #{t.id} → {quien} [{t.status}] Entrega: {(t.output or '(aún trabajando)')[:300]}"
+    return out + "\nSi una entrega salió vacía o cortada, reasígnala con instrucciones más acotadas."
+
+
 def build(agent_id: str, proposals: list, session=None, can_delegate: bool = True, exclude_task: int | None = None) -> tuple[str, list, dict]:
     from . import delegation, google, pages
     from .config import WEB_ACCESS, load_brand
@@ -85,6 +100,8 @@ def build(agent_id: str, proposals: list, session=None, can_delegate: bool = Tru
         extra += recent_work(session, agent_id, exclude_task)
 
     team = LEADS.get(agent_id)
+    if team and session is not None:
+        extra += assigned_work(session, agent_id)
     if team and can_delegate:  # jefes de área: asignan encargos a su equipo
         tools.append(T_ASIGNAR)
         handlers["asignar_tarea"] = make_assigner(agent_id, team)

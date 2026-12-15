@@ -18,7 +18,7 @@ def _db_url() -> str:
 
 DATABASE_URL = _db_url()
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")
-MAX_TOKENS = int(os.getenv("MAX_TOKENS", "3000"))
+MAX_TOKENS = int(os.getenv("MAX_TOKENS", "8000"))
 MOCK_LLM = os.getenv("MOCK_LLM", "0") == "1"          # para probar sin API key
 RUN_INLINE = os.getenv("RUN_INLINE", "1") == "1"      # ejecutar tareas dentro del web service
 DASHBOARD_PASSWORD = os.getenv("DASHBOARD_PASSWORD", "")

@@ -549,3 +549,16 @@ def test_memoria_de_encargos_corte_y_asignar(monkeypatch):
     monkeypatch.setattr(llm, "_call", lambda **kw: cut)
     out = llm.complete_with_tools("s", [{"role": "user", "content": "hola"}], [], lambda n, d: "")
     assert "primera versión" in out and "se cortó" in out
+
+
+def test_continua_si_se_corta(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    import app.llm as llm
+    seq = [NS(stop_reason="max_tokens", content=[]),
+           NS(stop_reason="max_tokens", content=[NS(type="text", text="Nombres: 1) Krafto", citations=None)]),
+           NS(stop_reason="end_turn", content=[NS(type="text", text=" 2) Nodo Sur", citations=None)])]
+    monkeypatch.setattr(llm, "MOCK_LLM", False)
+    monkeypatch.setattr(llm, "_call", lambda **kw: seq.pop(0))
+    out = llm.complete_with_tools("s", [{"role": "user", "content": "nombres"}], [], lambda n, d: "")
+    assert "Krafto" in out and "Nodo Sur" in out and "se cortó" not in out
