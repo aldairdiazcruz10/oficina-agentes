@@ -224,6 +224,14 @@
   .note.sofia { display:flex; gap:8px; align-items:center; text-align:left; background:#f6dbe4; color:#5e1830; padding:10px 12px; border-radius:12px; font-size:13px; }
   .pill.sofia-p { background:#f6dbe4; color:#7a1f3d; }
 
+  .fchips { display:flex; gap:6px; flex-wrap:wrap; } .fchips:not(:empty) { margin-bottom:8px; }
+  .fchip { background:var(--soft); border:1px solid var(--line); border-radius:999px; padding:4px 10px; font-size:12px; }
+  .fchip b { cursor:pointer; margin-left:4px; color:var(--muted); } .fchip.loading { opacity:.6; }
+  .att { padding:0 12px !important; font-size:18px; }
+  .flinks { display:flex; flex-direction:column; gap:3px; margin-top:8px; }
+  .flinks a { color:inherit; font-size:12px; opacity:.9; } .msg.me .flinks a { color:#fff; }
+  .drop { outline:2px dashed var(--accent); outline-offset:4px; }
+
   /* Toasts */
   body.drawer-open #toasts { right:calc(min(620px,100vw) + 20px); }
   #toasts { position:fixed; right:20px; transition:right .28s; bottom:20px; z-index:60; display:flex; flex-direction:column; gap:10px; align-items:flex-end; }
@@ -264,8 +272,10 @@
 
     <div class="card composer">
       <div class="suggest" id="suggest"></div>
+      <div class="fchips" id="pendFiles"></div>
       <div class="compose-row">
         <div class="to" id="toChip"></div>
+        <button id="attBtn" class="send ghost att" title="Adjuntar archivos (también puedes pegar una captura con Ctrl+V o arrastrar)">📎</button>
         <textarea id="instr" rows="1" placeholder="Escribe un encargo… (Enter para enviar, Shift+Enter para salto de línea)"></textarea>
         <button id="chatBtn" class="send ghost" title="Conversar de ida y vuelta">💬 Chatear</button>
         <button id="sendBtn" class="send" title="Encargo: el agente trabaja y te deja un borrador">Encargar ➤</button>
@@ -288,6 +298,7 @@
   <div class="d-foot" id="dFoot"></div>
 </aside>
 <div id="toasts"></div>
+<input type="file" id="fileIn" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.docx,.xlsx,.txt,.md,.csv,.json,.html">
 
 <script>
 /* ================= Utilidades ================= */
@@ -1019,12 +1030,15 @@ function grow(t) { t.style.height = "auto"; t.style.height = Math.min(t.scrollHe
 $("#instr").addEventListener("input", e => grow(e.target));
 $("#instr").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
 $("#sendBtn").onclick = send;
-$("#chatBtn").onclick = () => { const v = $("#instr").value.trim(); if (!v) return openChats("list"); $("#instr").value = ""; grow($("#instr")); startChat(target, v); };
+$("#chatBtn").onclick = () => { const v = $("#instr").value.trim(); if (!v) return openChats("list");
+  if (uploading("composer")) return toast({ title: "Espera a que terminen de subir los archivos" });
+  $("#instr").value = ""; grow($("#instr")); startChat(target, v, takeFiles("composer")); };
 async function send() {
   const instructions = $("#instr").value.trim(); if (!instructions) return;
+  if (uploading("composer")) return toast({ title: "Espera a que terminen de subir los archivos" });
   $("#sendBtn").disabled = true;
   try {
-    await api("/api/tasks", { method: "POST", body: JSON.stringify({ agent: target, instructions }) });
+    await api("/api/tasks", { method: "POST", body: JSON.stringify({ agent: target, instructions, attachments: takeFiles("composer") }) });
     $("#instr").value = ""; grow($("#instr"));
     if (WALK[target]) callBack(target); else say(target, "¡Voy! 👍", 1600);
     toast({ id: target, title: `Encargado a ${agentOf(target).nombre}`, body: instructions });
@@ -1032,6 +1046,44 @@ async function send() {
   } catch (e) { toast({ title: "No se pudo enviar", body: e.message }); }
   finally { $("#sendBtn").disabled = false; }
 }
+
+/* ================= Adjuntos ================= */
+const pend = { composer: [], chat: [] };
+let fileTarget = "composer";
+const ficon = a => a.kind === "imagen" ? "🖼️" : a.kind === "pdf" ? "📕" : "📄";
+const fileLinks = atts => atts?.length ? `<div class="flinks">${atts.map(a => `<a href="/api/uploads/${a.id}" target="_blank">${ficon(a)} ${esc(a.filename)}</a>`).join("")}</div>` : "";
+function renderPend(where) {
+  const el = where === "composer" ? $("#pendFiles") : $("#chFiles");
+  if (!el) return;
+  el.innerHTML = pend[where].map(a => `<span class="fchip ${a.loading ? "loading" : ""}">${a.loading ? "⏳" : ficon(a)} ${esc(a.filename)}${a.loading ? "" : ` <b data-rm="${a.id}" title="Quitar">×</b>`}</span>`).join("");
+  el.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { pend[where] = pend[where].filter(x => x.id !== +b.dataset.rm); renderPend(where); });
+}
+async function uploadFiles(files, where) {
+  for (const f of files) {
+    const tmp = { id: -Math.random(), filename: f.name || "captura.png", loading: true };
+    pend[where].push(tmp); renderPend(where);
+    try {
+      const fd = new FormData(); fd.append("file", f, f.name || "captura.png");
+      const r = await fetch("/api/uploads", { method: "POST", body: fd }), d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.detail || r.statusText);
+      pend[where] = pend[where].map(x => x === tmp ? d : x);
+    } catch (e) { pend[where] = pend[where].filter(x => x !== tmp); toast({ title: `No se pudo subir ${f.name || "el archivo"}`, body: e.message }); }
+    renderPend(where);
+  }
+}
+const takeFiles = where => { const ids = pend[where].filter(a => !a.loading).map(a => a.id); pend[where] = []; renderPend(where); return ids; };
+const uploading = where => pend[where].some(a => a.loading);
+$("#fileIn").addEventListener("change", e => { uploadFiles([...e.target.files], fileTarget); e.target.value = ""; });
+$("#attBtn").onclick = () => { fileTarget = "composer"; $("#fileIn").click(); };
+function acceptDrops(el, where) {
+  el.addEventListener("dragover", e => { e.preventDefault(); el.classList.add("drop"); });
+  el.addEventListener("dragleave", () => el.classList.remove("drop"));
+  el.addEventListener("drop", e => { e.preventDefault(); el.classList.remove("drop"); if (e.dataTransfer.files.length) uploadFiles([...e.dataTransfer.files], where); });
+}
+function acceptPaste(el, where) {
+  el.addEventListener("paste", e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { e.preventDefault(); uploadFiles(fs, where); } });
+}
+acceptDrops(document.querySelector(".composer"), "composer"); acceptPaste($("#instr"), "composer");
 
 /* ================= Bandeja y tablero ================= */
 const TABS = [["necesita_ok", "Por aprobar", t => t.status === "necesita_ok"], ["curso", "En curso", t => OPEN.includes(t.status) || t.status === "error"],
@@ -1084,7 +1136,7 @@ async function loadCurrent() {
   currentKey = key; renderDrawer(t);
   if ($("#fb")) $("#fb").value = keepFb;
 }
-const msgMe = (text, when) => `<div class="msg me"><div><div class="bub">${esc(text)}</div><div class="meta">Tú · ${ago(when)}</div></div></div>`;
+const msgMe = (text, when, atts) => `<div class="msg me"><div><div class="bub">${esc(text)}${fileLinks(atts)}</div><div class="meta">Tú · ${ago(when)}</div></div></div>`;
 const typing = id => `<div class="msg agent">${avatar(id, 34)}<div class="bub typing"><i></i><i></i><i></i></div></div>`;
 function msgAgent(t, old = false) {
   const body = editMode && !old ? `<textarea class="edit" id="editOut">${esc(t.output)}</textarea>` : `<div class="md">${md(t.output)}</div>`;
@@ -1097,7 +1149,7 @@ function renderDrawer(t) {
     <span class="pill ${t.status}">${STATES[t.status]}</span><button class="x" title="Cerrar (Esc)">✕</button>`;
   $("#dHead .x").onclick = closeDrawer;
 
-  let body = msgMe(t.instructions, t.created_at);
+  let body = msgMe(t.instructions, t.created_at, t.attachments);
   if (working && t.feedback && t.output) body += msgAgent(t, true) + msgMe(t.feedback, t.updated_at) + typing(t.agent);
   else if (working) body += typing(t.agent);
   else {
@@ -1235,9 +1287,9 @@ async function renderConnections() {
 let chatCur = null, chatTimer = null, chatView = null, chatTab = "interno", chatKey = "", setView = false, clientChats = null;
 function resetViews() { current = null; meetView = null; connView = false; chatView = null; setView = false; mktView = false; }
 function openChats(view = "list") { resetViews(); chatView = view; chatKey = ""; showDrawer(); renderChat(true); }
-async function startChat(agent, content) {
+async function startChat(agent, content, attachments = []) {
   try {
-    const ch = await api("/api/chats", { method: "POST", body: JSON.stringify({ agent, content }) });
+    const ch = await api("/api/chats", { method: "POST", body: JSON.stringify({ agent, content, attachments }) });
     if (WALK[agent] && !WALK[agent].meeting) callBack(agent); else say(agent, "💬 ¡Hola!", 1600);
     openChats(ch.id);
   } catch (e) { toast({ title: "No se pudo abrir el chat", body: e.message }); }
@@ -1283,7 +1335,7 @@ async function renderChat(full = false) {
   $("#chBack").onclick = () => { chatView = "list"; chatTab = c.kind; chatKey = ""; renderChat(true); };
   $("#dHead .x:last-child").onclick = closeDrawer;
   const me = m => client ? `<div class="msg agent">${avatar("cliente", 30)}<div class="bub"><div class="who-s">${esc(c.client_name || "Cliente")}</div>${esc(m.content)}</div></div>`
-                         : `<div class="msg me"><div><div class="bub">${esc(m.content)}</div><div class="meta">Tú · ${ago(m.created_at)}</div></div></div>`;
+                         : `<div class="msg me"><div><div class="bub">${esc(m.content)}${fileLinks(m.attachments)}</div><div class="meta">Tú · ${ago(m.created_at)}</div></div></div>`;
   const agentMsg = m => client ? `<div class="msg me"><div><div class="bub">${esc(m.content)}</div><div class="meta">${esc(a.nombre)} · ${ago(m.created_at)}</div></div></div>`
                                : `<div class="msg agent">${avatar(c.agent, 34)}<div class="bub"><div class="md">${md(m.content)}</div></div></div>`;
   $("#dBody").innerHTML = c.messages.filter(m => m.role !== "system").map(m => m.role === "user" ? me(m) : agentMsg(m)).join("")
@@ -1294,12 +1346,17 @@ async function renderChat(full = false) {
   if (client) { chatCur = c; $("#dFoot").innerHTML = `<div class="muted small">👀 Conversación de tu cliente con ${esc(a.nombre)}. Cuando registre la cotización, te llegará a la bandeja para tu OK.</div>`; return; }
   chatCur = c;
   if ($("#chText")?.dataset.cid === String(c.id)) { $("#chSend").disabled = c.busy; return; }  // no tocar la caja mientras escribes
-  $("#dFoot").innerHTML = `<div class="fb-row"><textarea id="chText" data-cid="${c.id}" rows="1" placeholder="Escribe a ${esc(a.nombre)}… (Enter para enviar)"></textarea><button id="chSend" ${c.busy ? "disabled" : ""}>Enviar ➤</button></div>`;
+  pend.chat = [];
+  $("#dFoot").innerHTML = `<div class="fchips" id="chFiles"></div><div class="fb-row"><button class="ghost att" id="chAtt" title="Adjuntar (o pega una captura con Ctrl+V)">📎</button>
+    <textarea id="chText" data-cid="${c.id}" rows="1" placeholder="Escribe a ${esc(a.nombre)}… (Enter para enviar)"></textarea><button id="chSend" ${c.busy ? "disabled" : ""}>Enviar ➤</button></div>`;
+  $("#chAtt").onclick = () => { fileTarget = "chat"; $("#fileIn").click(); };
+  acceptPaste($("#chText"), "chat"); acceptDrops($("#dFoot"), "chat");
   const send = async () => {
     const cur = chatCur, v = $("#chText").value.trim(); if (!v) return;
     if (cur.busy) return toast({ title: `${agentOf(cur.agent).nombre} todavía está escribiendo…`, body: "Tu mensaje sigue en la caja; envíalo en un momento." });
+    if (uploading("chat")) return toast({ title: "Espera a que terminen de subir los archivos" });
     $("#chSend").disabled = true;
-    try { await api(`/api/chats/${cur.id}/messages`, { method: "POST", body: JSON.stringify({ content: v }) }); $("#chText").value = ""; grow($("#chText")); chatKey = ""; renderChat(); }
+    try { await api(`/api/chats/${cur.id}/messages`, { method: "POST", body: JSON.stringify({ content: v, attachments: takeFiles("chat") }) }); $("#chText").value = ""; grow($("#chText")); chatKey = ""; renderChat(); }
     catch (e) { toast({ title: "No se pudo enviar", body: e.message }); $("#chSend").disabled = false; }
   };
   $("#chSend").onclick = send;

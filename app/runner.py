@@ -57,7 +57,8 @@ def run_task(task_id: int) -> None:
             from .meetings import lima_now
             prompt += f"\n\nAhora es {lima_now()}.\nEstado actual del equipo:\n" + team_snapshot(s)
 
-        messages = [{"role": "user", "content": prompt}]
+        from .files import for_task, with_files
+        messages = [{"role": "user", "content": with_files(prompt, for_task(s, task.id))}]
         if task.output and task.feedback:  # revisión pedida desde el dashboard
             messages += [
                 {"role": "assistant", "content": task.output},

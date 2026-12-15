@@ -280,3 +280,38 @@ def test_paginas_bruno():
             assert c.get("/preview/portafolio").status_code == 401  # vista previa: solo Aldair
         finally:
             m.DASHBOARD_PASSWORD = ""
+
+
+def test_adjuntos():
+    import io
+
+    import docx
+
+    from app.chats import history
+    from app.db import SessionLocal
+    from app.files import for_task, with_files
+
+    d = docx.Document(); d.add_paragraph("Requisitos: web con reservas y pagos")
+    buf = io.BytesIO(); d.save(buf)
+    with TestClient(app) as c:
+        w = c.post("/api/uploads", files={"file": ("requisitos.docx", buf.getvalue(), "application/vnd.openxmlformats-officedocument.wordprocessingml.document")}).json()
+        img = c.post("/api/uploads", files={"file": ("captura.png", b"\x89PNG\r\n\x1a\nfake", "image/png")}).json()
+        pdf = c.post("/api/uploads", files={"file": ("brief.pdf", b"%PDF-1.4 fake", "application/octet-stream")}).json()
+        assert (w["kind"], img["kind"], pdf["kind"]) == ("texto", "imagen", "pdf")
+        assert c.post("/api/uploads", files={"file": ("virus.exe", b"MZ", "application/x-msdownload")}).status_code == 400
+
+        t = c.post("/api/tasks", json={"agent": "propuestas", "instructions": "cotiza esto", "attachments": [w["id"], img["id"], pdf["id"]]}).json()
+        t = c.get(f"/api/tasks/{t['id']}").json()
+        assert [a["filename"] for a in t["attachments"]] == ["requisitos.docx", "captura.png", "brief.pdf"]
+        with SessionLocal() as s:
+            blocks = with_files("cotiza esto", for_task(s, t["id"]))
+        assert [b["type"] for b in blocks] == ["text", "image", "document", "text"] and "reservas y pagos" in blocks[0]["text"]
+        assert c.get(f"/api/uploads/{img['id']}").content.startswith(b"\x89PNG")
+
+        x = c.post("/api/uploads", files={"file": ("notas.txt", "Presupuesto: S/ 3,000".encode(), "text/plain")}).json()
+        ch = c.post("/api/chats", json={"agent": "propuestas", "content": "mira mis notas", "attachments": [x["id"]]}).json()
+        ch = c.get(f"/api/chats/{ch['id']}").json()
+        assert ch["messages"][0]["attachments"][0]["filename"] == "notas.txt"
+        with SessionLocal() as s:
+            h = history(s, ch["id"])
+        assert isinstance(h[0]["content"], list) and "S/ 3,000" in h[0]["content"][0]["text"]

@@ -5,7 +5,7 @@ import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
+from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -56,6 +56,7 @@ class NewTask(BaseModel):
     agent: str
     instructions: str
     title: str | None = None
+    attachments: list[int] | None = None
 
 
 class ExecItem(BaseModel):
@@ -138,8 +139,34 @@ def list_tasks(status: str | None = None, agent: str | None = None, limit: int =
 
 @app.get("/api/tasks/{task_id}")
 def get_task(task_id: int):
+    from .files import for_task
     with SessionLocal() as s:
-        return _get(s, task_id).to_dict()
+        return {**_get(s, task_id).to_dict(), "attachments": [a.to_dict() for a in for_task(s, task_id)]}
+
+
+# ---------- Adjuntos ----------
+@app.post("/api/uploads", status_code=201)
+async def upload(file: UploadFile = File(...)):
+    from .files import MAX_BYTES, Rejected, save_upload
+    data = await file.read(MAX_BYTES + 1)
+    try:
+        return save_upload(file.filename, file.content_type, data).to_dict()
+    except Rejected as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.get("/api/uploads/{att_id}")
+def download(att_id: int):
+    from urllib.parse import quote
+
+    from .db import Attachment
+    with SessionLocal() as s:
+        a = s.get(Attachment, att_id)
+        if a is None:
+            raise HTTPException(404, "Archivo no encontrado")
+        return Response(a.data, media_type=a.mime, headers={
+            "Content-Disposition": f"inline; filename*=UTF-8''{quote(a.filename)}",
+            "Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff"})
 
 
 @app.post("/api/tasks", status_code=201)
@@ -149,6 +176,8 @@ def new_task(body: NewTask, bg: BackgroundTasks):
     if not body.instructions.strip():
         raise HTTPException(400, "Las instrucciones están vacías")
     task = create_task(body.agent, body.instructions, body.title)
+    from .files import link
+    link(body.attachments, task_id=task.id)
     _queue(bg, task.id)
     return task.to_dict()
 
@@ -365,10 +394,12 @@ def put_settings(body: dict):
 class NewChat(BaseModel):
     agent: str
     content: str
+    attachments: list[int] | None = None
 
 
 class ChatMsg(BaseModel):
     content: str
+    attachments: list[int] | None = None
 
 
 def _chat_dict(s, conv, with_messages=False):
@@ -378,7 +409,10 @@ def _chat_dict(s, conv, with_messages=False):
     d["last"] = last.content[:140] if last else ""
     d["count"] = s.scalar(select(func.count()).select_from(Message).where(Message.conversation_id == conv.id))
     if with_messages:
-        d["messages"] = [m.to_dict() for m in s.scalars(select(Message).where(Message.conversation_id == conv.id).order_by(Message.id))]
+        from .files import for_messages
+        ms = list(s.scalars(select(Message).where(Message.conversation_id == conv.id).order_by(Message.id)))
+        atts = for_messages(s, [m.id for m in ms])
+        d["messages"] = [{**m.to_dict(), "attachments": [a.to_dict() for a in atts.get(m.id, [])]} for m in ms]
     return d
 
 
@@ -413,7 +447,7 @@ def new_chat(body: NewChat, bg: BackgroundTasks):
         s.add(c)
         s.commit()
         cid = c.id
-    add_user_message(cid, body.content.strip()[:8000])
+    add_user_message(cid, body.content.strip()[:8000], body.attachments)
     bg.add_task(run_chat, cid)
     return get_chat(cid)
 
@@ -423,7 +457,7 @@ def chat_message(conv_id: int, body: ChatMsg, bg: BackgroundTasks):
     from .chats import add_user_message, run_chat
     if not body.content.strip():
         raise HTTPException(400, "Mensaje vacío")
-    if not add_user_message(conv_id, body.content.strip()[:8000]):
+    if not add_user_message(conv_id, body.content.strip()[:8000], body.attachments):
         raise HTTPException(409, "El agente todavía está respondiendo")
     bg.add_task(run_chat, conv_id)
     return get_chat(conv_id)

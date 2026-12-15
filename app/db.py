@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, String, Text, create_engine
+from sqlalchemy import DateTime, LargeBinary, String, Text, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from .config import DATABASE_URL
@@ -184,6 +184,25 @@ class Message(Base):
         dt = self.created_at
         return {"id": self.id, "role": self.role, "content": self.content,
                 "created_at": (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).isoformat() if dt else None}
+
+
+class Attachment(Base):
+    """Archivos que Aldair adjunta a un encargo o a un mensaje de chat."""
+    __tablename__ = "attachments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int | None] = mapped_column(nullable=True, index=True)
+    message_id: Mapped[int | None] = mapped_column(nullable=True, index=True)
+    filename: Mapped[str] = mapped_column(String(200))
+    mime: Mapped[str] = mapped_column(String(120))
+    size: Mapped[int] = mapped_column(default=0)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    text: Mapped[str | None] = mapped_column(Text, nullable=True)  # texto extraído (Word, Excel, txt…)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+    def to_dict(self) -> dict:
+        return {"id": self.id, "filename": self.filename, "mime": self.mime, "size": self.size,
+                "kind": "imagen" if self.mime.startswith("image/") else "pdf" if self.mime == "application/pdf" else "texto"}
 
 
 def get_setting(key: str, default: str = "") -> str:

@@ -23,7 +23,8 @@ def _get_client():
 def _mock(messages: list[dict]) -> str:
     time.sleep(float(os.getenv("MOCK_DELAY", "0")))
     content = messages[-1]["content"]
-    text = content if isinstance(content, str) else str(content)
+    text = content if isinstance(content, str) else next(
+        (b["text"] for b in reversed(content) if isinstance(b, dict) and b.get("type") == "text"), "")
     return (f"## Borrador de prueba\n\n**Encargo:** {text[:300]}\n\n"
             "1. **Hook 1:** ¿Sigues anotando pedidos a mano?\n2. **Hook 2:** Tu restaurante pierde 2 horas al día en esto\n"
             "3. **Hook 3:** Automaticé el cierre de caja de un restaurante\n\n> [MOCK] Respuesta simulada, sin llamar a la API.")

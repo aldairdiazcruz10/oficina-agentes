@@ -61,15 +61,25 @@ Servicios: {servicios}
 Tarifas: {tarifas}"""
 
 
+def _merge(a, b):
+    if isinstance(a, str) and isinstance(b, str):
+        return a + "\n\n" + b
+    as_list = lambda x: x if isinstance(x, list) else [{"type": "text", "text": x}]  # noqa: E731
+    return as_list(a) + as_list(b)
+
+
 def history(session, conv_id: int) -> list[dict]:
+    from .files import for_messages, with_files
     rows = session.scalars(select(Message).where(Message.conversation_id == conv_id, Message.role.in_(["user", "assistant"]))
                            .order_by(Message.id.desc()).limit(HISTORY)).all()[::-1]
+    atts = for_messages(session, [m.id for m in rows if m.role == "user"])
     msgs = []
     for m in rows:  # la API exige alternar roles y empezar con 'user'
+        content = with_files(m.content, atts.get(m.id, [])) if m.role == "user" else m.content
         if msgs and msgs[-1]["role"] == m.role:
-            msgs[-1]["content"] += "\n\n" + m.content
+            msgs[-1]["content"] = _merge(msgs[-1]["content"], content)
         elif msgs or m.role == "user":
-            msgs.append({"role": m.role, "content": m.content})
+            msgs.append({"role": m.role, "content": content})
     return msgs
 
 
@@ -147,14 +157,18 @@ def run_chat(conv_id: int) -> None:
         s.commit()
 
 
-def add_user_message(conv_id: int, content: str) -> bool:
-    """Guarda el mensaje y marca el chat como ocupado. False si el agente aún está respondiendo."""
+def add_user_message(conv_id: int, content: str, attachments: list[int] | None = None) -> int | None:
+    """Guarda el mensaje y marca el chat como ocupado. Devuelve el id del mensaje, o None si el agente aún responde."""
     with SessionLocal() as s:
         ok = s.execute(update(Conversation).where(Conversation.id == conv_id, Conversation.busy.is_(False))
                        .values(busy=True, updated_at=now())).rowcount
         if ok != 1:
             s.rollback()
-            return False
-        s.add(Message(conversation_id=conv_id, role="user", content=content))
+            return None
+        m = Message(conversation_id=conv_id, role="user", content=content)
+        s.add(m)
         s.commit()
-        return True
+        mid = m.id
+    from .files import link
+    link(attachments, message_id=mid)
+    return mid
