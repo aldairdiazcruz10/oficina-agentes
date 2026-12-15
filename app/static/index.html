@@ -255,6 +255,7 @@
   </div>
   <div class="hdr-right">
     <span id="clock" class="muted"></span>
+    <button class="sm" id="npBtn">🚀 Nuevo proyecto</button>
     <button class="ghost sm" id="chatsBtn">💬 Chats</button>
     <button class="ghost sm" id="meetBtn">📅 Reuniones</button>
     <button class="ghost sm" id="connBtn">🔌 Conexiones</button>
@@ -1164,10 +1165,10 @@ async function openTask(id) {
 }
 function closeDrawer() {
   resetViews(); document.body.classList.remove("drawer-open"); $("#drawer").classList.remove("open"); $("#drawer").setAttribute("aria-hidden", "true");
-  setTimeout(() => { if (!current && !meetView && !connView && !chatView && !setView && !mktView && !tiView) $("#drawerBg").hidden = true; }, 250);
+  setTimeout(() => { if (!current && !meetView && !connView && !chatView && !setView && !mktView && !tiView && !npView) $("#drawerBg").hidden = true; }, 250);
 }
 $("#drawerBg").onclick = closeDrawer;
-document.addEventListener("keydown", e => { if (e.key === "Escape" && (current || meetView || connView || chatView || setView || mktView || tiView)) closeDrawer(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && (current || meetView || connView || chatView || setView || mktView || tiView || npView)) closeDrawer(); });
 
 async function loadCurrent() {
   if (!current) return;
@@ -1249,6 +1250,18 @@ function proposalsBlock(t) {
         <div class="d-actions" style="margin-top:6px"><a class="btnlink" href="/preview/${encodeURIComponent(p.slug)}" target="_blank">👁 Ver vista previa ↗</a>
         ${r?.ok ? `<a class="btnlink" href="/p/${encodeURIComponent(p.slug)}" target="_blank">🌐 Abrir publicada ↗</a>` : ""}</div></div>`;
     }
+    if (p.tipo === "proyecto") {
+      const ctrlN = done ? (r ? `<span class="pill ${r.ok ? "aprobado" : "error"}">${r.ok ? "✓ creado" : "⚠ falló"}</span>` : `<span class="pill rechazado">no creado</span>`)
+        : t.status !== "necesita_ok" ? "" : `<select class="pmode" data-i="${i}"><option value="create">Crear repo y desplegar al aprobar</option><option value="skip">No crear</option></select>`;
+      const stack = { python: "🐍 Python", node: "🟩 Node.js", static: "📄 Sitio estático" }[p.stack] || p.stack;
+      return `<div class="prop"><div class="p-h"><span class="p-t">🚀 Proyecto nuevo: <b>${esc(p.nombre)}</b>
+          <span class="muted small">${stack} · repo ${p.privado === false ? "público" : "privado"} en GitHub · Render gratis (${esc(p.region)}) · ${p.archivos.length} archivo(s)</span></span>${ctrlN}</div>
+        ${r ? `<div class="small ${r.ok ? "ok-t" : "err-t"}">${md(r.msg)}</div>` : ""}
+        <details><summary class="small muted">Ver archivos y comandos</summary>
+          <div class="small" style="margin:6px 0">${p.stack === "static" ? `Publica: <code>${esc(p.publish_path)}</code>` : `Build: <code>${esc(p.build_command || "—")}</code><br>Start: <code>${esc(p.start_command)}</code>`}</div>
+          ${p.archivos.map(f => `<details><summary class="small"><code>${esc(f.path)}</code></summary><pre class="mailpre">${esc(f.content.slice(0, 4000))}${f.content.length > 4000 ? "\n…" : ""}</pre></details>`).join("")}
+        </details></div>`;
+    }
     if (p.tipo === "pr") {
       const ctrlG = done ? (r ? `<span class="pill ${r.ok ? "aprobado" : "error"}">${r.ok ? "✓ hecho" : "⚠ falló"}</span>` : `<span class="pill rechazado">PR abierto</span>`)
         : t.status !== "necesita_ok" ? "" : `<select class="pmode" data-i="${i}"><option value="merge">Fusionar y desplegar al aprobar</option><option value="skip">Dejar el PR abierto</option><option value="close">Cerrar el PR</option></select>`;
@@ -1277,7 +1290,9 @@ function proposalsBlock(t) {
 function approveLabel() {
   const n = [...document.querySelectorAll(".pmode")].filter(x => x.value !== "skip").length;
   const send = [...document.querySelectorAll(".pmode")].some(x => x.value === "send");
-  const pub = [...document.querySelectorAll(".pmode")].some(x => x.value === "publish" || x.value === "merge");
+  const pub = [...document.querySelectorAll(".pmode")].some(x => ["publish", "merge"].includes(x.value));
+  const mk = [...document.querySelectorAll(".pmode")].some(x => x.value === "create" && document.querySelector(".prop .p-t")?.textContent.includes("Proyecto nuevo"));
+  if (mk && $("#aBtn")) { $("#aBtn").textContent = `🚀 Aprobar y crear el proyecto`; return; }
   if ($("#aBtn")) $("#aBtn").textContent = n ? `✓ Aprobar y ${send ? "enviar" : pub ? "publicar" : "ejecutar"} (${n})` : `✓ Aprobar${editMode ? " con mis cambios" : ""}`;
 }
 async function act(fn, after) {
@@ -1327,14 +1342,16 @@ async function renderConnections() {
       <details class="guide"><summary><b>Cómo conectarlos</b></summary><ol>
         <li><b>Render:</b> dashboard.render.com → tu foto → <b>Account Settings → API Keys → Create API Key</b>. Pégala en Render → Environment como <code>RENDER_API_KEY</code>.</li>
         <li><b>Neon:</b> console.neon.tech → <b>Account settings → API keys → Create</b>. Pégala como <code>NEON_API_KEY</code>. Si tu cuenta usa organización, agrega también <code>NEON_ORG_ID</code> (lo ves en la URL de tu organización).</li>
-        <li>Guarda y espera el redespliegue. Martín nunca cambia nada sin tu OK.</li></ol></details></div>
+        <li>Guarda y espera el redespliegue. Martín nunca cambia nada sin tu OK.</li>
+        <li><b>Para 🚀 proyectos nuevos:</b> la clave de Render necesita escritura en <b>Services</b> y <b>Deploys</b> (solo se crean servicios <b>gratis</b> y nunca se borra nada). Además, en GitHub → Settings → Applications → <b>Render</b> → Configure, dale acceso a <b>All repositories</b> para que Render vea los repos nuevos.</li></ol></details></div>
     <div class="gcard"><div class="g-h"><span style="font-size:26px">🐙</span><div><b>GitHub</b><div class="muted small">Elena y Bruno leen tus repos y proponen cambios como Pull Request. Se fusiona (y Render despliega) solo con tu OK.</div></div>
       <span class="pill ${st.github?.configured ? "aprobado" : "rechazado"}">${st.github?.configured ? "conectado" : "sin token"}</span></div>
       <details class="guide"><summary><b>Cómo conectarlo</b></summary><ol>
         <li>En GitHub: tu foto → <b>Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</b>.</li>
         <li>Nombre: <i>oficina-agentes</i>. Expiración: la que prefieras (puedes renovarlo).</li>
-        <li><b>Repository access → Only select repositories</b> y elige solo los repos que quieras que toquen.</li>
-        <li><b>Permissions → Repository permissions</b>: <b>Contents: Read and write</b> y <b>Pull requests: Read and write</b>. Nada más.</li>
+        <li><b>Repository access</b>: <b>Only select repositories</b> si solo quieres cambios en repos existentes. Para <b>🚀 proyectos nuevos</b> elige <b>All repositories</b>.</li>
+        <li><b>Permissions → Repository permissions</b>: <b>Contents</b> y <b>Pull requests</b> en Read and write. Para proyectos nuevos agrega también <b>Administration: Read and write</b> (permite crear repos).</li>
+        <li>Para que nunca toquen ciertos repos (por ejemplo los de tu empresa), agrega en Render <code>GITHUB_BLOCKED=nexus-cowork</code>. El repo <i>oficina-agentes</i> siempre está bloqueado.</li>
         <li>Genera el token, cópialo y pégalo en Render → Environment como <code>GITHUB_TOKEN</code>.</li></ol></details></div>
     <div class="gcard"><div class="g-h"><span style="font-size:26px">💬</span><div><b>WhatsApp</b><div class="muted small">Próximamente · requiere WhatsApp Business (API oficial de Meta)</div></div><span class="pill">pronto</span></div></div>`;
   $("#dFoot").innerHTML = `<div class="muted small">🔒 Los agentes solo <b>leen</b>. Enviar un correo o crear un evento siempre pasa por tu OK al aprobar el borrador.</div>`;
@@ -1355,7 +1372,7 @@ async function renderConnections() {
 
 /* ================= Chats ================= */
 let chatCur = null, chatTimer = null, chatView = null, chatTab = "interno", chatKey = "", setView = false, clientChats = null;
-function resetViews() { current = null; meetView = null; connView = false; chatView = null; setView = false; mktView = false; tiView = false; }
+function resetViews() { current = null; meetView = null; connView = false; chatView = null; setView = false; mktView = false; tiView = false; npView = false; }
 function openChats(view = "list") { resetViews(); chatView = view; chatKey = ""; showDrawer(); renderChat(true); }
 async function startChat(agent, content, attachments = []) {
   try {
@@ -1499,7 +1516,7 @@ async function renderTI() {
                  ["dev", "En mi repo sistema-tramites-flask, agrega una página de contacto con el mismo diseño"],
                  ["devops", "Revisa si mi oficina en Render está bien y cuánto ocupa la base de datos"],
                  ["devops", "¿Por qué mi servicio de Render tarda en cargar? Revisa los logs"]];
-  $("#dBody").innerHTML = `<div class="acta"><h4>Equipo</h4>${team}</div>
+  $("#dBody").innerHTML = `<button class="ok" id="tiNp" style="align-self:flex-start">🚀 Nuevo proyecto</button><div class="acta"><h4>Equipo</h4>${team}</div>
     <div class="note" style="text-align:left">📎 Tip: abre un chat y <b>pega una captura con Ctrl+V</b> o adjunta el archivo del error. Mientras más contexto, mejor el diagnóstico.</div>
     <div class="acta"><h4>Problemas comunes</h4>${quick.map(([id, q]) => `<div class="act" data-q="${esc(q)}" data-a="${id}">${avatar(id, 24)}<span>${esc(q)}</span></div>`).join("")}</div>
     <div class="gcard"><div class="g-h"><span style="font-size:22px">☁️</span><div><b>Lo que ve Martín</b><div class="muted small">Salud de tu oficina: siempre. Render y Neon: con sus claves. Elena también puede leer los logs para depurar.</div></div></div>
@@ -1512,7 +1529,57 @@ async function renderTI() {
   $("#dBody").querySelectorAll("[data-chat]").forEach(b => b.onclick = () => { setTarget(b.dataset.chat); openChats("list"); });
   $("#dBody").querySelectorAll("[data-q]").forEach(el => el.onclick = () => startChat(el.dataset.a, el.dataset.q));
   $("#tiConn").onclick = openConnections;
+  $("#tiNp").onclick = openNewProject;
   $("#tiKb").onclick = () => openSettings("kb");
+}
+
+/* ================= 🚀 Nuevo proyecto ================= */
+let npView = false;
+function openNewProject() {
+  resetViews(); npView = true; showDrawer();
+  $("#dHead").innerHTML = `<span class="av" style="width:44px;height:44px;background:#d7e3e8;display:grid;place-items:center;font-size:22px">🚀</span>
+    <div class="who"><b>Nuevo proyecto</b><span class="muted">Repo en GitHub + servicio gratis en Render</span></div><button class="x" title="Cerrar (Esc)">✕</button>`;
+  $("#dHead .x").onclick = closeDrawer;
+  $("#dBody").innerHTML = `<div class="sched">
+    <label class="lbl">Nombre del proyecto</label><input id="npName" placeholder="ej. citas-clinica-sonrisa" maxlength="60">
+    <label class="lbl">¿Qué debe hacer?</label>
+    <textarea id="npDesc" rows="5" placeholder="Ej: Sistema de citas para una clínica dental: login para la recepcionista, calendario de citas, registro de pacientes y recordatorio por correo un día antes."></textarea>
+    <label class="lbl">Tipo</label>
+    <div class="chips" id="npType">
+      <button class="chip on" data-v="python">🐍 Python (Flask/FastAPI)</button><button class="chip" data-v="node">🟩 Node.js</button>
+      <button class="chip" data-v="static">📄 Página estática (HTML/CSS)</button></div>
+    <label class="lbl">¿Quién lo construye?</label>
+    <div class="chips" id="npWho"><button class="chip on" data-v="dev">${avatar("dev", 22)}Elena (sistemas y apps)</button>
+      <button class="chip" data-v="web">${avatar("web", 22)}Bruno (webs y landings)</button></div>
+    <label class="when"><input type="checkbox" id="npPriv" checked> Repo <b>privado</b></label>
+    <label class="lbl">Archivos de referencia <span class="muted small">(opcional: brief, capturas, diseño)</span></label>
+    <div class="fchips" id="pendFilesNp"></div><button class="ghost sm" id="npAtt" style="align-self:flex-start">📎 Adjuntar</button>
+    <div class="note" style="text-align:left">Así funciona: el agente arma el código inicial y te lo deja para revisar. <b>Solo al aprobar</b> se crea el repo en GitHub y el servicio <b>gratis</b> en Render con despliegue automático.</div></div>`;
+  $("#dFoot").innerHTML = `<div class="d-actions"><button class="ok" id="npGo">🚀 Pedir el proyecto</button><span class="sp"></span><span class="muted small">Nada se crea sin tu OK</span></div>`;
+  const pick = id => $(id).querySelectorAll(".chip").forEach(c => c.onclick = () => { $(id).querySelectorAll(".chip").forEach(x => x.classList.remove("on")); c.classList.add("on"); });
+  pick("#npType"); pick("#npWho");
+  $("#npDesc").addEventListener("input", e => grow(e.target));
+  pend.composer = pend.composer.filter(a => !a.loading);
+  $("#npAtt").onclick = () => { fileTarget = "composer"; $("#fileIn").click(); };
+  const sync = () => { const el = $("#pendFilesNp"); if (el) el.innerHTML = pend.composer.map(a => `<span class="fchip">${ficon(a)} ${esc(a.filename)}</span>`).join(""); };
+  const iv = setInterval(() => { if (!npView) return clearInterval(iv); sync(); }, 700);
+  $("#npGo").onclick = async () => {
+    const name = $("#npName").value.trim(), desc = $("#npDesc").value.trim();
+    if (!name || !desc) return toast({ title: "Ponle nombre y cuéntanos qué debe hacer" });
+    if (uploading("composer")) return toast({ title: "Espera a que terminen de subir los archivos" });
+    const type = $("#npType .on").dataset.v, who = $("#npWho .on").dataset.v, priv = $("#npPriv").checked;
+    const label = { python: "Python (Flask o FastAPI, el que mejor encaje)", node: "Node.js", static: "sitio estático HTML/CSS (sin servidor)" }[type];
+    const instructions = `🚀 PROYECTO NUEVO: "${name}"\n\nQué debe hacer:\n${desc}\n\nTipo: ${label}\nRepo: ${priv ? "privado" : "público"}\n\n`
+      + `Arma el código inicial funcional y usa la herramienta proponer_proyecto (nombre "${name}", tipo "${type}", privado ${priv}). `
+      + `Incluye README con cómo correrlo y qué falta. Luego resume la estructura y cómo probarlo.`;
+    $("#npGo").disabled = true;
+    try {
+      await api("/api/tasks", { method: "POST", body: JSON.stringify({ agent: who, instructions, title: `🚀 Proyecto nuevo: ${name}`, attachments: takeFiles("composer") }) });
+      say(who, "¡A construir! 🛠️", 2500); toast({ id: who, title: `${agentOf(who).nombre} está armando "${name}"`, body: "Te aviso cuando esté listo para aprobar" });
+      closeDrawer(); refresh();
+    } catch (e) { toast({ title: "No se pudo pedir el proyecto", body: e.message }); $("#npGo").disabled = false; }
+  };
+  setTimeout(() => $("#npName").focus(), 300);
 }
 
 /* ================= Perfil y tarifas ================= */
@@ -1621,6 +1688,7 @@ document.querySelectorAll(".views button").forEach(b => b.onclick = () => {
 $("#meetBtn").onclick = () => openMeetings("panel");
 $("#connBtn").onclick = openConnections;
 $("#chatsBtn").onclick = () => openChats("list");
+$("#npBtn").onclick = openNewProject;
 $("#setBtn").onclick = openSettings;
 $("#jobBtn").onclick = async () => {
   const j = $("#jobSel").value, t = await api(`/api/jobs/${j}`, { method: "POST" });

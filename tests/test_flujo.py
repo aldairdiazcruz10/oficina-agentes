@@ -427,3 +427,58 @@ def test_github_pr(monkeypatch):
         t = c.post(f"/api/tasks/{t['id']}/approve", json={"execute": [{"index": 0, "mode": "merge"}]}).json()
         assert t["results"][0]["ok"] and "fusionado" in t["results"][0]["msg"]
         assert ("PUT", "/repos/yo/web/pulls/7/merge", {"merge_method": "squash"}) in calls
+
+
+def test_nuevo_proyecto(monkeypatch):
+    import json
+
+    from app import github, infra
+    from app.db import SessionLocal, Task
+
+    monkeypatch.setenv("GITHUB_TOKEN", "x")
+    monkeypatch.setenv("GITHUB_BLOCKED", "nexus-cowork")
+    gh_calls, rd_calls = [], []
+
+    def fake_gh(method, path, **kw):
+        gh_calls.append((method, path, kw.get("json")))
+        if path == "/user/repos":
+            return {"full_name": "yo/citas", "html_url": "https://github.com/yo/citas", "default_branch": "main"}
+        if path.endswith("/git/ref/heads/main"):
+            return {"object": {"sha": "c0"}}
+        if "/git/commits/c0" in path:
+            return {"tree": {"sha": "t0"}}
+        if path.endswith("/git/trees"):
+            return {"sha": "t1"}
+        if path.endswith("/git/commits"):
+            return {"sha": "c1"}
+        return {}
+
+    def fake_render(method, path, **kw):
+        rd_calls.append((method, path, kw.get("json")))
+        if path == "/owners":
+            return [{"owner": {"id": "tea-1"}}]
+        return {"service": {"id": "srv-new", "serviceDetails": {"url": "https://citas.onrender.com"}}}
+    monkeypatch.setattr(github, "_gh", fake_gh)
+    monkeypatch.setattr(infra, "_render", fake_render)
+
+    props = []
+    h = github.make_handler(props)
+    assert "bloqueado" in h("github_leer", {"repo": "yo/nexus-cowork", "ruta": "a"})
+    assert "bloqueado" in h("github_leer", {"repo": "yo/oficina-agentes", "ruta": "a"})
+    out = h("proponer_proyecto", {"nombre": "Citas Clínica", "descripcion": "Sistema de citas", "tipo": "python",
+                                  "archivos": [{"ruta": "app.py", "contenido": "print(1)"}, {"ruta": "requirements.txt", "contenido": "flask"}],
+                                  "start_command": "gunicorn app:app"})
+    assert "guardada" in out and props[0]["nombre"] == "citas-clinica" and not gh_calls  # nada se crea antes del OK
+
+    with TestClient(app) as c:
+        t = c.post("/api/tasks", json={"agent": "dev", "instructions": "proyecto"}).json()
+        with SessionLocal() as s:
+            s.get(Task, t["id"]).proposals = json.dumps(props)
+            s.commit()
+        t = c.post(f"/api/tasks/{t['id']}/approve", json={"execute": [{"index": 0, "mode": "create"}]}).json()
+        msg = t["results"][0]["msg"]
+        assert t["results"][0]["ok"] and "github.com/yo/citas" in msg and "citas.onrender.com" in msg
+    body = [c for c in gh_calls if c[1] == "/user/repos"][0][2]
+    assert body["private"] is True and body["auto_init"] is True
+    svc = [c for c in rd_calls if c[1] == "/services"][0][2]
+    assert svc["serviceDetails"]["plan"] == "free" and svc["autoDeploy"] == "yes" and svc["ownerId"] == "tea-1"

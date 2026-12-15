@@ -42,13 +42,22 @@ def _check_repo(repo: str) -> str:
     allowed = [r.strip().lower() for r in os.getenv("GITHUB_REPOS", "").split(",") if r.strip()]
     if allowed and repo.lower() not in allowed:
         raise RuntimeError(f"Ese repo no está permitido. Repos habilitados: {', '.join(allowed)}")
+    if _blocked(repo):
+        raise RuntimeError(f"{repo} está bloqueado para los agentes (GITHUB_BLOCKED o es el código de la propia oficina).")
     return repo
+
+
+def _blocked(repo: str) -> bool:
+    """La propia oficina siempre está bloqueada; GITHUB_BLOCKED agrega otros (p. ej. nexus-cowork)."""
+    name = repo.lower().split("/")[-1]
+    extra = [r.strip().lower().split("/")[-1] for r in os.getenv("GITHUB_BLOCKED", "").split(",") if r.strip()]
+    return name == "oficina-agentes" or name in extra
 
 
 def list_repos() -> str:
     repos = _gh("GET", "/user/repos", params={"per_page": 100, "sort": "updated"})
     allowed = [r.strip().lower() for r in os.getenv("GITHUB_REPOS", "").split(",") if r.strip()]
-    rows = [r for r in repos if not allowed or r["full_name"].lower() in allowed]
+    rows = [r for r in repos if (not allowed or r["full_name"].lower() in allowed) and not _blocked(r["full_name"])]
     return "\n".join(f"- {r['full_name']} · rama {r.get('default_branch')} · {'privado' if r.get('private') else 'público'} · "
                      f"{'puedes escribir' if (r.get('permissions') or {}).get('push') else 'solo lectura'}" for r in rows) or "Sin repos accesibles."
 
@@ -110,6 +119,26 @@ def propose(repo: str, title: str, description: str, files: list[dict], deletes:
     return {"number": pr["number"], "url": pr["html_url"], "branch": branch, "base": base}
 
 
+def create_repo(name: str, description: str, private: bool, files: list[dict]) -> dict:
+    """Crea el repo (con README) y sube el código inicial en un solo commit a main."""
+    name = re.sub(r"[^A-Za-z0-9._-]+", "-", name).strip("-")[:90]
+    if not name or _blocked(name):
+        raise RuntimeError("Nombre de repo no válido.")
+    for f in files:
+        if BLOCKED.search(f["path"]):
+            raise RuntimeError(f"No se permite crear {f['path']}.")
+    r = _gh("POST", "/user/repos", json={"name": name, "description": description[:300], "private": bool(private), "auto_init": True})
+    full, branch = r["full_name"], r.get("default_branch") or "main"
+    if files:
+        base = _gh("GET", f"/repos/{full}/git/ref/heads/{branch}")["object"]["sha"]
+        base_tree = _gh("GET", f"/repos/{full}/git/commits/{base}")["tree"]["sha"]
+        tree = _gh("POST", f"/repos/{full}/git/trees", json={"base_tree": base_tree, "tree": [
+            {"path": f["path"].lstrip("/"), "mode": "100644", "type": "blob", "content": f["content"]} for f in files]})
+        commit = _gh("POST", f"/repos/{full}/git/commits", json={"message": "Proyecto inicial (equipo de agentes)", "tree": tree["sha"], "parents": [base]})
+        _gh("PATCH", f"/repos/{full}/git/refs/heads/{branch}", json={"sha": commit["sha"]})
+    return {"full_name": full, "url": r["html_url"], "branch": branch}
+
+
 def merge(repo: str, number: int) -> str:
     repo = _check_repo(repo)
     _gh("PUT", f"/repos/{repo}/pulls/{number}/merge", json={"merge_method": "squash"})
@@ -144,13 +173,33 @@ T = [
          "required": ["repo", "titulo", "descripcion", "archivos"]}},
 ]
 
+T_PROYECTO = {
+    "name": "proponer_proyecto",
+    "description": "Propone un PROYECTO NUEVO: al aprobarlo, se crea un repo privado en GitHub con estos archivos y un servicio "
+                   "GRATIS en Render conectado a ese repo (con auto-deploy). Nada se crea antes del OK de Aldair.",
+    "input_schema": {"type": "object", "properties": {
+        "nombre": {"type": "string", "description": "nombre corto en minúsculas con guiones, ej. 'citas-clinica-sonrisa'"},
+        "descripcion": {"type": "string"},
+        "tipo": {"type": "string", "enum": ["python", "node", "static"], "description": "static = solo HTML/CSS/JS sin servidor"},
+        "archivos": {"type": "array", "items": {"type": "object", "properties": {"ruta": {"type": "string"}, "contenido": {"type": "string"}},
+                                                "required": ["ruta", "contenido"]}},
+        "build_command": {"type": "string", "description": "ej. 'pip install -r requirements.txt' o 'npm install'"},
+        "start_command": {"type": "string", "description": "ej. 'gunicorn app:app' o 'uvicorn main:app --host 0.0.0.0 --port $PORT'"},
+        "publish_path": {"type": "string", "description": "solo para static, ej. '.' o 'dist'"},
+        "region": {"type": "string", "enum": ["virginia", "ohio", "oregon", "frankfurt", "singapore"]},
+        "privado": {"type": "boolean"}},
+        "required": ["nombre", "descripcion", "tipo", "archivos"]}}
+
 PROMPT = """
 Puedes trabajar en los repos de GitHub de {jefe}:
 1. Explora con github_archivos y lee los archivos relevantes antes de cambiar nada (rutas, plantillas, estilos, dependencias).
 2. Haz cambios mínimos y coherentes con el código existente (mismo framework, estilo y estructura). No agregues dependencias si no hace falta.
 3. Usa github_proponer_cambios con el contenido COMPLETO de cada archivo. Nunca incluyas secretos ni claves.
 4. En tu respuesta resume qué cambiaste, qué archivos y cómo probarlo. El PR se fusiona y despliega solo si {jefe} lo aprueba.
-- Si el repo pertenece a la empresa de {jefe} (como Nexus), recuérdale confirmar que tiene permiso antes de fusionar."""
+- Si el repo pertenece a la empresa de {jefe} (como Nexus), recuérdale confirmar que tiene permiso antes de fusionar.
+Para un PROYECTO NUEVO usa proponer_proyecto: código mínimo pero funcional, README con cómo correrlo en local,
+requirements.txt o package.json, y comandos compatibles con Render free (escuchar en 0.0.0.0 y en el puerto $PORT;
+Python: gunicorn o uvicorn). Sin secretos en el código: las variables de entorno se configuran después en Render."""
 
 
 def make_handler(proposals: list):
@@ -168,6 +217,26 @@ def make_handler(proposals: list):
                 proposals.append({"tipo": "pr", "repo": _check_repo(d["repo"]), "titulo": d["titulo"], **pr,
                                   "archivos": [f["path"] for f in files] + [f"(borrar) {p}" for p in d.get("borrar") or []]})
                 return f"PR #{pr['number']} abierto: {pr['url']} (rama {pr['branch']}). Espera el OK de Aldair para fusionar."
+            if name == "proponer_proyecto":
+                files = [{"path": f["ruta"].lstrip("/"), "content": f["contenido"]} for f in d.get("archivos", [])]
+                if not files or len(files) > 40:
+                    return "Un proyecto inicial debe tener entre 1 y 40 archivos."
+                if sum(len(f["content"]) for f in files) > 1_000_000:
+                    return "El código inicial es demasiado grande (máx. ~1 MB). Deja solo lo esencial."
+                if any(BLOCKED.search(f["path"]) for f in files):
+                    return "No incluyas .env, claves ni workflows."
+                tipo = d.get("tipo", "python")
+                if tipo != "static" and not d.get("start_command"):
+                    return "Falta start_command."
+                import unicodedata
+                plain = unicodedata.normalize("NFKD", d["nombre"]).encode("ascii", "ignore").decode().lower()
+                slug = re.sub(r"[^a-z0-9-]+", "-", plain).strip("-")[:60] or "proyecto"
+                proposals.append({"tipo": "proyecto", "nombre": slug, "titulo": slug, "descripcion": d.get("descripcion", ""),
+                                  "stack": tipo, "archivos": files, "build_command": d.get("build_command", ""),
+                                  "start_command": d.get("start_command", ""), "publish_path": d.get("publish_path") or ".",
+                                  "region": d.get("region") or "virginia", "privado": d.get("privado", True)})
+                return (f"Propuesta del proyecto '{slug}' guardada ({len(files)} archivos). Al aprobarla se crea el repo y el servicio "
+                        "gratis en Render. Resume a Aldair qué hace, la estructura y cómo probarlo.")
             return f"Herramienta desconocida: {name}"
         except Exception as e:  # noqa: BLE001
             return f"Error: {e}"

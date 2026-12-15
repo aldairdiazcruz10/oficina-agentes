@@ -59,9 +59,10 @@ def build(agent_id: str, proposals: list, session=None) -> tuple[str, list, dict
     if agent_id in ("dev", "web"):  # GitHub: leer repos y proponer cambios como PR
         from . import github
         if github.configured():
-            tools += github.T
+            gtools = github.T + [github.T_PROYECTO]
+            tools += gtools
             gh = github.make_handler(proposals)
-            handlers.update({t["name"]: gh for t in github.T})
+            handlers.update({t["name"]: gh for t in gtools})
             extra += github.PROMPT.format(jefe=jefe)
 
     from . import memory  # todos pueden guardar datos estables en la memoria compartida

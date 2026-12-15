@@ -99,6 +99,27 @@ def render_redeploy(service_id: str) -> str:
     return f"Despliegue iniciado ({d.get('id', '')})"
 
 
+REGIONS = {"virginia", "ohio", "oregon", "frankfurt", "singapore"}
+
+
+def render_create(name: str, repo_url: str, branch: str, stack: str, build: str, start: str, publish: str, region: str) -> dict:
+    """Crea un servicio GRATIS conectado al repo (auto-deploy). Nunca crea planes de pago."""
+    owner = os.getenv("RENDER_OWNER_ID") or _unwrap(_render("GET", "/owners", params={"limit": 1}), "owner")[0]["id"]
+    region = region if region in REGIONS else "virginia"
+    if stack == "static":
+        body = {"type": "static_site", "name": name, "ownerId": owner, "repo": repo_url, "branch": branch, "autoDeploy": "yes",
+                "serviceDetails": {"buildCommand": build or "", "publishPath": publish or "."}}
+    else:
+        runtime = "python" if stack == "python" else "node"
+        body = {"type": "web_service", "name": name, "ownerId": owner, "repo": repo_url, "branch": branch, "autoDeploy": "yes",
+                "serviceDetails": {"runtime": runtime, "plan": "free", "region": region,
+                                   "envSpecificDetails": {"buildCommand": build or ("pip install -r requirements.txt" if runtime == "python" else "npm install"),
+                                                          "startCommand": start}}}
+    r = _render("POST", "/services", json=body)
+    svc = r.get("service", r)
+    return {"id": svc.get("id"), "url": (svc.get("serviceDetails") or {}).get("url", ""), "dashboard": svc.get("dashboardUrl", "")}
+
+
 # ---------- Neon ----------
 def neon_projects() -> str:
     params = {"org_id": os.getenv("NEON_ORG_ID")} if os.getenv("NEON_ORG_ID") else {}
