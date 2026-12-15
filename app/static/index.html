@@ -1286,7 +1286,7 @@ const GTOOLS = { jefe: "lee tu correo y calendario · propone correos y eventos"
   propuestas: "lee correos · propone envío de cotizaciones", prospeccion: "lee correos · propone mensajes a prospectos",
   portafolio: "lee correos · lee tu web o portafolio si le pasas el link",
   marketing: "internet · ve tus páginas web", web: "crea páginas web (se publican con tu OK)", mentor: "ve tu calendario para planificar", contenido: "—",
-  soporte: "internet · lee tus capturas y archivos", dev: "internet · lee tu código, trazas y capturas", devops: "revisa Render, Neon y la salud de tu oficina · propone redespliegues" };
+  soporte: "internet · lee tus capturas y archivos", dev: "internet · lee tu código, trazas y capturas · lee logs y despliegues de Render (solo lectura)", devops: "revisa Render, Neon y la salud de tu oficina · propone redespliegues" };
 async function renderConnections() {
   if (!connView) return;
   let g, web, st;
@@ -1486,7 +1486,7 @@ async function renderTI() {
   $("#dBody").innerHTML = `<div class="acta"><h4>Equipo</h4>${team}</div>
     <div class="note" style="text-align:left">📎 Tip: abre un chat y <b>pega una captura con Ctrl+V</b> o adjunta el archivo del error. Mientras más contexto, mejor el diagnóstico.</div>
     <div class="acta"><h4>Problemas comunes</h4>${quick.map(([id, q]) => `<div class="act" data-q="${esc(q)}" data-a="${id}">${avatar(id, 24)}<span>${esc(q)}</span></div>`).join("")}</div>
-    <div class="gcard"><div class="g-h"><span style="font-size:22px">☁️</span><div><b>Lo que ve Martín</b><div class="muted small">Salud de tu oficina: siempre. Render y Neon: con sus claves.</div></div></div>
+    <div class="gcard"><div class="g-h"><span style="font-size:22px">☁️</span><div><b>Lo que ve Martín</b><div class="muted small">Salud de tu oficina: siempre. Render y Neon: con sus claves. Elena también puede leer los logs para depurar.</div></div></div>
       <div class="d-actions"><span class="pill ${st.render?.configured ? "aprobado" : "rechazado"}">Render ${st.render?.configured ? "✓" : "sin clave"}</span>
       <span class="pill ${st.neon?.configured ? "aprobado" : "rechazado"}">Neon ${st.neon?.configured ? "✓" : "sin clave"}</span><span class="sp"></span>
       <button class="ghost sm" id="tiConn">🔌 Configurar</button></div></div>

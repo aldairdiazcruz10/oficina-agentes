@@ -44,12 +44,17 @@ def build(agent_id: str, proposals: list, session=None) -> tuple[str, list, dict
                 extra += "\n\nMaterial aprobado por " + jefe + " (úsalo como fuente):\n" + "\n---\n".join(
                     f"[{t.agent}] {t.title}\n{(t.output or '')[:1500]}" for t in done)
 
-    if agent_id == "devops":  # Render, Neon y salud de la oficina
+    if agent_id in ("devops", "dev"):  # Render, Neon y salud de la oficina
         from . import infra
-        tools += infra.T
+        # Martín puede proponer redespliegues; Elena solo lee (logs, despliegues) para depurar
+        itools = infra.T if agent_id == "devops" else [t for t in infra.T if t["name"] != "proponer_redespliegue"]
+        tools += itools
         ih = infra.make_handler(proposals)
-        handlers.update({t["name"]: ih for t in infra.T})
+        handlers.update({t["name"]: ih for t in itools})
         extra += infra.PROMPT.format(jefe=jefe)
+        if agent_id == "dev":
+            extra += ("\nTienes acceso de SOLO LECTURA a Render y Neon para depurar errores con los logs reales. "
+                      "Si el problema es de infraestructura (caídas, memoria, despliegues), recomienda pasárselo a Martín.")
 
     from . import memory  # todos pueden guardar datos estables en la memoria compartida
     from .agents import AGENTS

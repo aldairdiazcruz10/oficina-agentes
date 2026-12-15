@@ -366,3 +366,11 @@ def test_ti_memoria_e_infra(monkeypatch):
         assert t["results"][0]["ok"] and "Despliegue iniciado" in t["results"][0]["msg"]
         assert calls[-1][0] == "POST" and calls[-1][1] == "/services/srv-1/deploys"
         c.put("/api/settings", json={"conocimiento": "", "memoria": ""})
+
+
+def test_elena_solo_lectura():
+    from app.toolkit import build
+    names = lambda a: {t.get("name") for t in build(a, [])[1]}  # noqa: E731
+    assert {"render_logs", "render_despliegues", "estado_oficina"} <= names("dev")
+    assert "proponer_redespliegue" not in names("dev") and "proponer_redespliegue" in names("devops")
+    assert "render_logs" not in names("web")
