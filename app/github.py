@@ -187,7 +187,8 @@ T_PROYECTO = {
         "start_command": {"type": "string", "description": "ej. 'gunicorn app:app' o 'uvicorn main:app --host 0.0.0.0 --port $PORT'"},
         "publish_path": {"type": "string", "description": "solo para static, ej. '.' o 'dist'"},
         "region": {"type": "string", "enum": ["virginia", "ohio", "oregon", "frankfurt", "singapore"]},
-        "privado": {"type": "boolean"}},
+        "privado": {"type": "boolean"},
+        "base_de_datos": {"type": "boolean", "description": "true si guarda datos (usuarios, login, registros): se crea Postgres en Neon y se conecta como DATABASE_URL"}},
         "required": ["nombre", "descripcion", "tipo", "archivos"]}}
 
 PROMPT = """
@@ -199,7 +200,10 @@ Puedes trabajar en los repos de GitHub de {jefe}:
 - Si el repo pertenece a la empresa de {jefe} (como Nexus), recuérdale confirmar que tiene permiso antes de fusionar.
 Para un PROYECTO NUEVO usa proponer_proyecto: código mínimo pero funcional, README con cómo correrlo en local,
 requirements.txt o package.json, y comandos compatibles con Render free (escuchar en 0.0.0.0 y en el puerto $PORT;
-Python: gunicorn o uvicorn). Sin secretos en el código: las variables de entorno se configuran después en Render."""
+Python: gunicorn o uvicorn). Sin secretos en el código: las variables de entorno se configuran después en Render.
+Si el proyecto guarda datos (login, usuarios, registros), pon base_de_datos=true: se creará Postgres en Neon y llegará como
+DATABASE_URL. El código debe leer DATABASE_URL (cambiando 'postgres://' por 'postgresql://' si hace falta), usar SQLite
+local si no existe, crear las tablas al arrancar y guardar contraseñas con hash (bcrypt/werkzeug), nunca en texto plano."""
 
 
 def make_handler(proposals: list):
@@ -234,7 +238,8 @@ def make_handler(proposals: list):
                 proposals.append({"tipo": "proyecto", "nombre": slug, "titulo": slug, "descripcion": d.get("descripcion", ""),
                                   "stack": tipo, "archivos": files, "build_command": d.get("build_command", ""),
                                   "start_command": d.get("start_command", ""), "publish_path": d.get("publish_path") or ".",
-                                  "region": d.get("region") or "virginia", "privado": d.get("privado", True)})
+                                  "region": d.get("region") or "virginia", "privado": d.get("privado", True),
+                                  "base_de_datos": bool(d.get("base_de_datos")) and tipo != "static"})
                 return (f"Propuesta del proyecto '{slug}' guardada ({len(files)} archivos). Al aprobarla se crea el repo y el servicio "
                         "gratis en Render. Resume a Aldair qué hace, la estructura y cómo probarlo.")
             return f"Herramienta desconocida: {name}"

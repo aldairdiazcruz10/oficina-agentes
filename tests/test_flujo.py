@@ -482,3 +482,26 @@ def test_nuevo_proyecto(monkeypatch):
     assert body["private"] is True and body["auto_init"] is True
     svc = [c for c in rd_calls if c[1] == "/services"][0][2]
     assert svc["serviceDetails"]["plan"] == "free" and svc["autoDeployTrigger"] == "commit" and svc["ownerId"] == "tea-1"
+
+
+def test_proyecto_con_base_de_datos(monkeypatch):
+    from app import actions, github, infra
+
+    monkeypatch.setattr(github, "create_repo", lambda *a, **k: {"full_name": "yo/citas", "url": "https://github.com/yo/citas", "branch": "main"})
+    monkeypatch.setattr(infra, "neon_create", lambda name, region: {"id": "proj-1", "uri": "postgresql://u:SECRETO@h/db"})
+    seen = []
+
+    def fake_create(*a, env=None):
+        seen.append(env)
+        if env:
+            raise RuntimeError("Render respondió 403: forbidden")
+        return {"id": "srv-1", "url": "https://citas.onrender.com", "dashboard": ""}
+    monkeypatch.setattr(infra, "render_create", fake_create)
+    p = {"tipo": "proyecto", "nombre": "citas", "stack": "python", "archivos": [], "base_de_datos": True, "region": "virginia"}
+    msg = actions.create_project(p)
+    assert seen[0] == {"DATABASE_URL": "postgresql://u:SECRETO@h/db"} and seen[1] is None   # reintento sin variables
+    assert "Base de datos Postgres creada" in msg and "sin DATABASE_URL" in msg and "SECRETO" not in msg
+
+    monkeypatch.setattr(infra, "render_create", lambda *a, env=None: {"id": "srv-1", "url": "https://citas.onrender.com", "dashboard": ""})
+    msg = actions.create_project(p)
+    assert "DATABASE_URL conectada automáticamente" in msg and "SECRETO" not in msg

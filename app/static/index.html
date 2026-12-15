@@ -1255,7 +1255,7 @@ function proposalsBlock(t) {
         : t.status !== "necesita_ok" ? "" : `<select class="pmode" data-i="${i}"><option value="create">Crear repo y desplegar al aprobar</option><option value="skip">No crear</option></select>`;
       const stack = { python: "🐍 Python", node: "🟩 Node.js", static: "📄 Sitio estático" }[p.stack] || p.stack;
       return `<div class="prop"><div class="p-h"><span class="p-t">🚀 Proyecto nuevo: <b>${esc(p.nombre)}</b>
-          <span class="muted small">${stack} · repo ${p.privado === false ? "público" : "privado"} en GitHub · Render gratis (${esc(p.region)}) · ${p.archivos.length} archivo(s)</span></span>${ctrlN}</div>
+          <span class="muted small">${stack} · repo ${p.privado === false ? "público" : "privado"} en GitHub · Render gratis (${esc(p.region)})${p.base_de_datos ? " · 🗄️ Postgres en Neon (gratis)" : ""} · ${p.archivos.length} archivo(s)</span></span>${ctrlN}</div>
         ${r ? `<div class="small ${r.ok ? "ok-t" : "err-t"}">${md(r.msg)}</div>` : ""}
         <details><summary class="small muted">Ver archivos y comandos</summary>
           <div class="small" style="margin:6px 0">${p.stack === "static" ? `Publica: <code>${esc(p.publish_path)}</code>` : `Build: <code>${esc(p.build_command || "—")}</code><br>Start: <code>${esc(p.start_command)}</code>`}</div>
@@ -1341,7 +1341,7 @@ async function renderConnections() {
       <span class="pill ${st.render?.configured && st.neon?.configured ? "aprobado" : "rechazado"}">${[st.render?.configured && "Render ✓", st.neon?.configured && "Neon ✓"].filter(Boolean).join(" · ") || "sin claves"}</span></div>
       <details class="guide"><summary><b>Cómo conectarlos</b></summary><ol>
         <li><b>Render:</b> dashboard.render.com → tu foto → <b>Account Settings → API Keys → Create API Key</b>. Pégala en Render → Environment como <code>RENDER_API_KEY</code>.</li>
-        <li><b>Neon:</b> console.neon.tech → <b>Account settings → API keys → Create</b>. Pégala como <code>NEON_API_KEY</code>. Si tu cuenta usa organización, agrega también <code>NEON_ORG_ID</code> (lo ves en la URL de tu organización).</li>
+        <li><b>Neon:</b> console.neon.tech → <b>Account settings → API keys → Create</b>. Pégala como <code>NEON_API_KEY</code> y agrega <code>NEON_ORG_ID</code> = <code>org-restless-bird-90858093</code>. Con esta clave, los 🚀 proyectos nuevos crean su base de datos solos.</li>
         <li>Guarda y espera el redespliegue. Martín nunca cambia nada sin tu OK.</li>
         <li><b>Para 🚀 proyectos nuevos:</b> la clave de Render necesita escritura en <b>Services</b> y <b>Deploys</b> (solo se crean servicios <b>gratis</b> y nunca se borra nada). Además, en GitHub → Settings → Applications → <b>Render</b> → Configure, dale acceso a <b>All repositories</b> para que Render vea los repos nuevos.</li></ol></details></div>
     <div class="gcard"><div class="g-h"><span style="font-size:26px">🐙</span><div><b>GitHub</b><div class="muted small">Elena y Bruno leen tus repos y proponen cambios como Pull Request. Se fusiona (y Render despliega) solo con tu OK.</div></div>
@@ -1551,6 +1551,7 @@ function openNewProject() {
     <label class="lbl">¿Quién lo construye?</label>
     <div class="chips" id="npWho"><button class="chip on" data-v="dev">${avatar("dev", 22)}Elena (sistemas y apps)</button>
       <button class="chip" data-v="web">${avatar("web", 22)}Bruno (webs y landings)</button></div>
+    <label class="when" id="npDbRow"><input type="checkbox" id="npDb" checked> 🗄️ Necesita <b>base de datos</b> (login, usuarios, registros) → se crea Postgres gratis en Neon y se conecta sola</label>
     <label class="when"><input type="checkbox" id="npPriv" checked> Repo <b>privado</b></label>
     <label class="lbl">Archivos de referencia <span class="muted small">(opcional: brief, capturas, diseño)</span></label>
     <div class="fchips" id="pendFilesNp"></div><button class="ghost sm" id="npAtt" style="align-self:flex-start">📎 Adjuntar</button>
@@ -1558,6 +1559,7 @@ function openNewProject() {
   $("#dFoot").innerHTML = `<div class="d-actions"><button class="ok" id="npGo">🚀 Pedir el proyecto</button><span class="sp"></span><span class="muted small">Nada se crea sin tu OK</span></div>`;
   const pick = id => $(id).querySelectorAll(".chip").forEach(c => c.onclick = () => { $(id).querySelectorAll(".chip").forEach(x => x.classList.remove("on")); c.classList.add("on"); });
   pick("#npType"); pick("#npWho");
+  $("#npType").querySelectorAll(".chip").forEach(c => c.addEventListener("click", () => { $("#npDbRow").hidden = c.dataset.v === "static"; }));
   $("#npDesc").addEventListener("input", e => grow(e.target));
   pend.composer = pend.composer.filter(a => !a.loading);
   $("#npAtt").onclick = () => { fileTarget = "composer"; $("#fileIn").click(); };
@@ -1568,9 +1570,11 @@ function openNewProject() {
     if (!name || !desc) return toast({ title: "Ponle nombre y cuéntanos qué debe hacer" });
     if (uploading("composer")) return toast({ title: "Espera a que terminen de subir los archivos" });
     const type = $("#npType .on").dataset.v, who = $("#npWho .on").dataset.v, priv = $("#npPriv").checked;
+    const db = type !== "static" && $("#npDb").checked;
     const label = { python: "Python (Flask o FastAPI, el que mejor encaje)", node: "Node.js", static: "sitio estático HTML/CSS (sin servidor)" }[type];
-    const instructions = `🚀 PROYECTO NUEVO: "${name}"\n\nQué debe hacer:\n${desc}\n\nTipo: ${label}\nRepo: ${priv ? "privado" : "público"}\n\n`
-      + `Arma el código inicial funcional y usa la herramienta proponer_proyecto (nombre "${name}", tipo "${type}", privado ${priv}). `
+    const instructions = `🚀 PROYECTO NUEVO: "${name}"\n\nQué debe hacer:\n${desc}\n\nTipo: ${label}\nRepo: ${priv ? "privado" : "público"}\n`
+      + `Base de datos: ${db ? "sí (Postgres en Neon, llega como DATABASE_URL)" : "no"}\n\n`
+      + `Arma el código inicial funcional y usa la herramienta proponer_proyecto (nombre "${name}", tipo "${type}", privado ${priv}, base_de_datos ${db}). `
       + `Incluye README con cómo correrlo y qué falta. Luego resume la estructura y cómo probarlo.`;
     $("#npGo").disabled = true;
     try {

@@ -102,7 +102,8 @@ def render_redeploy(service_id: str) -> str:
 REGIONS = {"virginia", "ohio", "oregon", "frankfurt", "singapore"}
 
 
-def render_create(name: str, repo_url: str, branch: str, stack: str, build: str, start: str, publish: str, region: str) -> dict:
+def render_create(name: str, repo_url: str, branch: str, stack: str, build: str, start: str, publish: str, region: str,
+                  env: dict | None = None) -> dict:
     """Crea un servicio GRATIS conectado al repo (auto-deploy). Nunca crea planes de pago."""
     owner = os.getenv("RENDER_OWNER_ID") or _unwrap(_render("GET", "/owners", params={"limit": 1}), "owner")[0]["id"]
     region = region if region in REGIONS else "virginia"
@@ -115,12 +116,37 @@ def render_create(name: str, repo_url: str, branch: str, stack: str, build: str,
                 "serviceDetails": {"runtime": runtime, "plan": "free", "region": region,
                                    "envSpecificDetails": {"buildCommand": build or ("pip install -r requirements.txt" if runtime == "python" else "npm install"),
                                                           "startCommand": start}}}
+    if env:
+        body["envVars"] = [{"key": k, "value": v} for k, v in env.items()]
     r = _render("POST", "/services", json=body)
     svc = r.get("service", r)
     return {"id": svc.get("id"), "url": (svc.get("serviceDetails") or {}).get("url", ""), "dashboard": svc.get("dashboardUrl", "")}
 
 
 # ---------- Neon ----------
+NEON_REGION = {"virginia": "aws-us-east-1", "ohio": "aws-us-east-2", "oregon": "aws-us-west-2",
+               "frankfurt": "aws-eu-central-1", "singapore": "aws-ap-southeast-1"}
+
+
+def neon_create(name: str, render_region: str) -> dict:
+    """Crea un proyecto Postgres en Neon (plan del usuario) y devuelve {id, uri}. La URI no se muestra a nadie."""
+    key = os.getenv("NEON_API_KEY")
+    if not key:
+        raise RuntimeError("Falta NEON_API_KEY en Render → Environment.")
+    project = {"name": name, "region_id": NEON_REGION.get(render_region, "aws-us-east-1")}
+    if os.getenv("NEON_ORG_ID"):
+        project["org_id"] = os.getenv("NEON_ORG_ID")
+    r = httpx.post(NEON + "/projects", json={"project": project}, timeout=60,
+                   headers={"Authorization": f"Bearer {key}", "Accept": "application/json"})
+    if r.status_code >= 400:
+        raise RuntimeError(f"Neon respondió {r.status_code}: {r.text[:300]}")
+    d = r.json()
+    uris = d.get("connection_uris") or []
+    if not uris:
+        raise RuntimeError("Neon creó el proyecto pero no devolvió la cadena de conexión.")
+    return {"id": d.get("project", {}).get("id", ""), "uri": uris[0]["connection_uri"]}
+
+
 def neon_projects() -> str:
     params = {"org_id": os.getenv("NEON_ORG_ID")} if os.getenv("NEON_ORG_ID") else {}
     projects = _neon("/projects", params=params).get("projects", [])
