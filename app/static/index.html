@@ -1269,6 +1269,15 @@ function proposalsBlock(t) {
         ${r ? `<div class="small ${r.ok ? "ok-t" : "err-t"}">${esc(r.msg)}</div>` : ""}
         <div class="d-actions" style="margin-top:6px"><a class="btnlink" href="${esc(p.url)}/files" target="_blank" rel="noopener">👀 Ver los cambios en GitHub ↗</a></div></div>`;
     }
+    if (p.tipo === "despliegue") {
+      const ctrlD = done ? (r ? `<span class="pill ${r.ok ? "aprobado" : "error"}">${r.ok ? "✓ desplegado" : "⚠ falló"}</span>` : `<span class="pill rechazado">no desplegado</span>`)
+        : t.status !== "necesita_ok" ? "" : `<select class="pmode" data-i="${i}"><option value="run">Desplegar al aprobar</option><option value="skip">No desplegar</option></select>`;
+      const stackD = { python: "🐍 Python", node: "🟩 Node.js", static: "📄 Sitio estático" }[p.stack] || p.stack;
+      return `<div class="prop"><div class="p-h"><span class="p-t">🚀 Desplegar <b>${esc(p.repo)}</b> en Render
+          <span class="muted small">servicio “${esc(p.nombre)}” · ${stackD} · gratis (${esc(p.region)})${p.base_de_datos ? " · 🗄️ Postgres en Neon" : ""} · ${esc(p.motivo || "")}</span></span>${ctrlD}</div>
+        ${r ? `<div class="small ${r.ok ? "ok-t" : "err-t"}">${md(r.msg)}</div>` : ""}
+        <div class="small muted">${p.stack === "static" ? `Publica: <code>${esc(p.publish_path)}</code>` : `Build: <code>${esc(p.build_command || "—")}</code> · Start: <code>${esc(p.start_command)}</code>`}</div></div>`;
+    }
     if (p.tipo === "redeploy") {
       const ctrlR = done ? (r ? `<span class="pill ${r.ok ? "aprobado" : "error"}">${r.ok ? "✓ iniciado" : "⚠ falló"}</span>` : `<span class="pill rechazado">no ejecutado</span>`)
         : t.status !== "necesita_ok" ? "" : `<select class="pmode" data-i="${i}"><option value="run">Redesplegar al aprobar</option><option value="skip">No redesplegar</option></select>`;

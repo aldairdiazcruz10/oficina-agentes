@@ -562,3 +562,24 @@ def test_continua_si_se_corta(monkeypatch):
     monkeypatch.setattr(llm, "_call", lambda **kw: seq.pop(0))
     out = llm.complete_with_tools("s", [{"role": "user", "content": "nombres"}], [], lambda n, d: "")
     assert "Krafto" in out and "Nodo Sur" in out and "se cortó" not in out
+
+
+def test_proponer_y_ejecutar_despliegue(monkeypatch):
+    import app.actions as actions
+    import app.infra as infra
+    from app.toolkit import build
+
+    assert "proponer_despliegue" in {t["name"] for t in build("dev", [])[1]}
+    props = []
+    h = infra.make_handler(props)
+    monkeypatch.setattr(infra, "_render", lambda *a, **k: [{"service": {"name": "ya-existe", "id": "srv-1"}}])
+    assert "bloqueado" in h("proponer_despliegue", {"repo": "aldair/oficina-agentes", "nombre": "x", "stack": "python", "motivo": "m"})
+    assert "Ya existe" in h("proponer_despliegue", {"repo": "a/b", "nombre": "ya-existe", "stack": "python", "start_command": "x", "motivo": "m"})
+    out = h("proponer_despliegue", {"repo": "https://github.com/aldair/mi-bodega", "nombre": "Mi Bodega", "stack": "python",
+                                    "build_command": "pip install -r requirements.txt", "start_command": "gunicorn app:app", "motivo": "falló Render"})
+    assert "guardada" in out and props[0]["repo"] == "aldair/mi-bodega" and props[0]["nombre"] == "mi-bodega"
+
+    calls = {}
+    monkeypatch.setattr(infra, "render_create", lambda *a, env=None: calls.update(args=a) or {"url": "https://mi-bodega.onrender.com", "dashboard": "", "id": "s"})
+    msg = actions.execute(props[0], "run")
+    assert "mi-bodega.onrender.com" in msg and calls["args"][1] == "https://github.com/aldair/mi-bodega"

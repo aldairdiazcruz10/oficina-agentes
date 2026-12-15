@@ -77,7 +77,7 @@ def build(agent_id: str, proposals: list, session=None, can_delegate: bool = Tru
 
     if agent_id in ("devops", "dev"):  # Render, Neon y salud de la oficina
         from . import infra
-        # Martín puede proponer redespliegues; Elena solo lee (logs, despliegues) para depurar
+        # Martín propone redespliegues y despliegues; Elena lee (logs) y puede proponer desplegar sus proyectos
         itools = infra.T if agent_id == "devops" else [t for t in infra.T if t["name"] != "proponer_redespliegue"]
         tools += itools
         ih = infra.make_handler(proposals)
