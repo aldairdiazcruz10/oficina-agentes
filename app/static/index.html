@@ -232,6 +232,8 @@
   .flinks a { color:inherit; font-size:12px; opacity:.9; } .msg.me .flinks a { color:#fff; }
   .drop { outline:2px dashed var(--accent); outline-offset:4px; }
 
+  #scene .led.l0 { animation:blink 1.4s infinite; } #scene .led.l1 { animation:blink .9s infinite .3s; } #scene .led.l2 { animation:blink 2.2s infinite .6s; }
+
   /* Toasts */
   body.drawer-open #toasts { right:calc(min(620px,100vw) + 20px); }
   #toasts { position:fixed; right:20px; transition:right .28s; bottom:20px; z-index:60; display:flex; flex-direction:column; gap:10px; align-items:flex-end; }
@@ -265,7 +267,7 @@
 <main>
   <section>
     <div id="officeView" class="card scene-wrap">
-      <svg id="scene" viewBox="0 0 880 590" xmlns="http://www.w3.org/2000/svg"></svg>
+      <svg id="scene" viewBox="0 0 944 612" xmlns="http://www.w3.org/2000/svg"></svg>
       <div id="tip" class="tip" hidden></div>
     </div>
     <div id="boardView" hidden><div class="board" id="board"></div></div>
@@ -338,6 +340,9 @@ const LOOK = {
   admin:       { hair:"#a0522d", long:true,  shirt:"#4a5a6a", skin:"#c68e63", bg:"#dfe4ea" },
   marketing:   { hair:"#6d2c1d", long:true,  shirt:"#e07a5f", skin:"#f1c9a5", bg:"#fbe3dc" },
   web:         { hair:"#2b2b2b", long:false, shirt:"#2a9d8f", skin:"#c68e63", bg:"#d6f0ec" },
+  soporte:     { hair:"#3a2a1a", long:false, shirt:"#5b7c99", skin:"#c68e63", bg:"#dde7ef" },
+  dev:         { hair:"#1a1a1a", long:true,  shirt:"#264653", skin:"#e8c39e", bg:"#d7e3e8" },
+  devops:      { hair:"#4a3b2a", long:false, shirt:"#495057", skin:"#f1c9a5", bg:"#e2e4e6" },
 };
 LOOK.cliente = { hair:"#6b5b4b", long:false, shirt:"#8a8f98", skin:"#e0b48c", bg:"#eceae6" };
 const look = id => LOOK[id] || LOOK.contenido;
@@ -356,7 +361,7 @@ function avatar(id, size = 32) {
 }
 
 /* ================= Oficina isométrica ================= */
-const TW = 48, TH = 24, W = 22, D = 14, WALL = 104, OX = D * TW / 2 + 16, OY = WALL + 34;
+const TW = 48, TH = 24, W = 22, D = 16, WALL = 104, OX = D * TW / 2 + 16, OY = WALL + 34;
 const iso = (x, y, z = 0) => [(x - y) * TW / 2 + OX, (x + y) * TH / 2 + OY - z];
 const pts = a => a.map(p => p.map(n => n.toFixed(1)).join(",")).join(" ");
 const poly = (a, fill, extra = "") => `<polygon points="${pts(a)}" fill="${fill}" ${extra}/>`;
@@ -367,7 +372,8 @@ function box(x, y, z, w, d, h, top, left, right) {
        + poly([iso(x + w, y, z), iso(x + w, y + d, z), iso(x + w, y + d, z + h), iso(x + w, y, z + h)], right);
 }
 // Escritorios: Sofía junto a la oficina de Aldair; el resto en el open space
-const LAYOUT = { jefe:[5.8,1.0], marketing:[18.7,1.0], web:[20.2,4.6], contenido:[18.7,8.2], portafolio:[9.0,5.3], prospeccion:[12.2,5.3],
+const LAYOUT = { jefe:[5.8,1.0], marketing:[18.7,1.0], web:[20.2,4.6], contenido:[18.7,8.2],
+                 soporte:[10.5,14.2], dev:[12.5,14.2], devops:[14.5,14.2], portafolio:[9.0,5.3], prospeccion:[12.2,5.3],
                  propuestas:[7.4,8.6], mentor:[10.6,8.6], admin:[13.8,8.6] };
 const seat = id => { const [x, y] = LAYOUT[id]; return [x + 0.8, y + 1.25]; };
 const CHAIR = ["#4a4a52", "#3a3a40", "#2e2e33"];
@@ -526,6 +532,16 @@ const highTable = () => box(14.2, 12.4, 0, 0.35, 0.35, 10, "#5a5a62", "#4a4a52",
   + box(13.95, 11.7, 0, 1.2, 0.6, 22, "#c89b6d", "#a77b50", "#8f6741")
   + box(14.2, 11.85, 22, 0.15, 0.15, 6, "#fff", "#ddd", "#ccc");
 
+function serverRack() {  // rack del área de TI (clic → panel de TI)
+  let s = box(16.7, 14.35, 0, 0.6, 0.9, 54, "#2b2b33", "#1d1d22", "#3a3a44");
+  for (let i = 0; i < 6; i++) {
+    const z = 8 + i * 7.5, y0 = 14.45, y1 = 15.15;
+    s += poly([iso(17.3, y0, z), iso(17.3, y1, z), iso(17.3, y1, z + 4.5), iso(17.3, y0, z + 4.5)], "#4a4a55");
+    const [lx, ly] = iso(17.3, 15.05, z + 2.2);
+    s += `<circle class="led l${i % 3}" cx="${lx}" cy="${ly}" r="1.3" fill="${["#4cd964", "#4cd964", "#f7a23b"][i % 3]}"/>`;
+  }
+  return `<g data-id="zona-ti">${s}</g>`;
+}
 function moodBoard() {  // pizarra de ideas del área de marketing (clic → panel de marketing)
   let s = box(21.45, 7.4, 0, 0.12, 1.9, 50, "#fff", "#e5ded2", "#f7f4ee");
   const notes = [["#f6dbe4", 7.55, 40], ["#d8ebf3", 8.05, 40], ["#dcefdf", 8.55, 40], ["#f6e9cf", 7.75, 26], ["#e6def3", 8.3, 26], ["#fbe3dc", 8.8, 26]];
@@ -539,8 +555,9 @@ function buildScene() {
   // piso
   s += rect(0, 0, W, D, "#e3cfae");
   for (let i = 1; i < W; i++) s += `<line x1="${iso(i,0)[0]}" y1="${iso(i,0)[1]}" x2="${iso(i,D)[0]}" y2="${iso(i,D)[1]}" stroke="#d6bf9a"/>`;
-  s += rect(0, 0, 5, 4.5, "#d9cbb8") + rect(10, 0, 18, 4.5, "#e8e1d6") + rect(13.6, 10.4, 18, D, "#efe8de");
-  for (let x = 13.6; x < 18; x += 0.8) for (let y = 10.4; y < D; y += 0.8) if ((Math.round((x - 13.6) / 0.8) + Math.round((y - 10.4) / 0.8)) % 2) s += rect(x, y, Math.min(x + 0.8, 18), Math.min(y + 0.8, D), "#e4dbcc");
+  s += rect(0, 0, 5, 4.5, "#d9cbb8") + rect(10, 0, 18, 4.5, "#e8e1d6") + rect(13.6, 10.4, 18, 14, "#efe8de");
+  for (let x = 13.6; x < 18; x += 0.8) for (let y = 10.4; y < 14; y += 0.8) if ((Math.round((x - 13.6) / 0.8) + Math.round((y - 10.4) / 0.8)) % 2) s += rect(x, y, Math.min(x + 0.8, 18), Math.min(y + 0.8, 14), "#e4dbcc");
+  s += rect(9.6, 14, 18, D, "#e1e9f1") + rect(9.8, 14.15, 17.85, D - 0.15, "#e6edf4");
   s += rect(18, 0, W, 10.4, "#ece2ea") + rect(18.3, 0.3, W - 0.3, 10.1, "#efe6ee");
   s += rect(1.4, 6.6, 4.9, 10.2, "#e8d6c8") + rect(1.7, 6.9, 4.6, 9.9, "#ecdccf");
   s += rect(5.4, 4.9, 15.7, 10.3, "#d9c29d");
@@ -570,7 +587,7 @@ function buildScene() {
   // rótulos en el piso
   s += floorText(0.35, 4.15, "OFICINA DE ALDAIR", 17) + floorText(10.5, 4.15, "SALA DE JUNTAS", 17)
      + floorText(0.4, 6.35, "SALA DE DESCANSO", 15) + floorText(14.1, 10.95, "CAFÉ", 22)
-     + floorText(6.9, 11.15, "ZONA DE JUEGOS", 13) + floorText(18.4, 10.2, "MARKETING", 18);
+     + floorText(6.9, 11.15, "ZONA DE JUEGOS", 13) + floorText(18.4, 10.2, "MARKETING", 18) + floorText(16.0, 15.95, "SOPORTE Y TI", 11);
 
   // capa de fondo (detrás de los vidrios delanteros)
   const back = [], front = [], agentsHere = agents.filter(a => LAYOUT[a.id]);
@@ -607,6 +624,9 @@ function buildScene() {
   front.push({ d: 30.2, svg: moodBoard() });
   front.push({ d: 33.5, svg: plant(21.3, 12.9, true) });
   front.push({ d: 31.6, svg: beanbag(20.0, 11.6, "#e07a5f") + beanbag(21.0, 12.3, "#2a9d8f") });
+  front.push({ d: 31.5, svg: serverRack() });
+  front.push({ d: 36.9, svg: plant(21.3, 15.2, true) });
+  front.push({ d: 24.5, svg: plant(9.0, 15.3) });
   back.sort((p, q) => p.d - q.d).forEach(it => s += it.svg);
   s += glassFront;
   front.sort((p, q) => p.d - q.d).forEach(it => s += it.svg);
@@ -642,7 +662,7 @@ function svgBubble(kind, label, n) {
 }
 const sayTimers = {};
 function say(id, text, ms = 2200) {
-  const g = MEET.in[id] ? document.getElementById("mtsay-" + id)
+  const g = MEET.in[id] && document.getElementById("mtsay-" + id) ? document.getElementById("mtsay-" + id)
     : WALK[id] ? document.querySelector(`#wk-${id} .sayg`) : document.getElementById("say-" + id);
   if (!g) return;
   const long = [...text].length > 8, fs = long ? 11 : 12.5, w = Math.max(34, [...text].length * (long ? 6.1 : 7.5) + 20);
@@ -688,12 +708,15 @@ const SPOTS = [
   { p:[6.4,12.1], say:"🏓" }, { p:[10.4,12.1], say:"🏓" },
 ];
 function rowAisle(id) { const y = LAYOUT[id][1]; return y < 4.5 ? 4.95 : y < 7 ? 7.75 : MAIN; }
-function route(id, spot) {
-  const [sx, sy] = seat(id), ra = rowAisle(id), path = [[sx, Math.min(sy + 0.8, MAIN)], [sx, ra]];
-  if (ra !== MAIN) { const vx = sx < 9.8 ? 5.3 : 16.0; path.push([vx, ra], [vx, MAIN]); }
-  path.push([spot.p[0], MAIN], spot.p);
-  return path;
+const FRONT_ROW = id => LAYOUT[id][1] >= 13.5;
+function exitPath(id) {
+  const [sx, sy] = seat(id);
+  if (FRONT_ROW(id)) { const vx = sx < 13.5 ? 10.0 : 16.4; return [[sx, 15.95], [vx, 15.95], [vx, MAIN]]; }
+  const ra = rowAisle(id), p = [[sx, Math.min(sy + 0.8, MAIN)], [sx, ra]];
+  if (ra !== MAIN) { const vx = sx < 9.8 ? 5.3 : 16.0; p.push([vx, ra], [vx, MAIN]); }
+  return p;
 }
+function route(id, spot) { return exitPath(id).concat([[spot.p[0], MAIN], spot.p]); }
 function startWalk(id) {
   const busySpots = Object.values(WALK).map(w => w.spot);
   const free = SPOTS.filter(s => !busySpots.includes(s));
@@ -722,6 +745,7 @@ function tick(t) {
   const dt = Math.min(0.05, (t - lastT) / 1000); lastT = t;
   for (const id in WALK) {
     const w = WALK[id], el = document.getElementById("wk-" + id);
+    if (w.state === "standing") continue;
     if (w.state === "stay") { el.classList.remove("moving", "back"); if (t > w.until) { w.state = "back"; w.path = w.back.slice(); } continue; }
     const tg = w.path[0];
     if (!tg && w.meeting) { enterRoom(id); continue; }
@@ -752,7 +776,9 @@ const DOOR = [11.0, 4.95], INSIDE = [11.0, 3.95];
 const liveMeeting = () => MEET.list.find(m => m.status === "en_curso");
 const meetingFocus = () => MEET.playing || MEET.pending || liveMeeting();
 
+const STAND = { soporte:[11.45,0.6], dev:[17.5,1.1], devops:[17.5,3.8] };  // en la sala, de pie
 function meetingPath(id, from, atDesk) {
+  if (atDesk && FRONT_ROW(id)) return exitPath(id).concat([[16.0, MAIN], [16.0, 4.95], DOOR, INSIDE]);
   if (atDesk) {
     const [sx, sy] = from, ra = rowAisle(id), p = [[sx, Math.min(sy + 0.8, MAIN)], [sx, ra]];
     if (ra === 4.95) return p.concat([DOOR, INSIDE]);
@@ -772,9 +798,14 @@ function goToMeeting(id) {
     const el = document.getElementById("wk-" + id), [px, py] = iso(...from);
     el.setAttribute("transform", `translate(${px} ${py})`); el.style.display = "";
   }
+  if (!MSEAT[id]) path.push(STAND[id] || INSIDE);
   WALK[id] = { state: "out", pos: from, speed: 2.4, path, full: path, meeting: true };
 }
 function enterRoom(id) {
+  if (!MSEAT[id]) {  // sin silla: se queda de pie en la sala
+    WALK[id].state = "standing"; MEET.in[id] = true;
+    const el = document.getElementById("wk-" + id); el.classList.remove("moving", "back"); return;
+  }
   delete WALK[id];
   document.getElementById("wk-" + id).style.display = "none";
   const mt = document.getElementById("mt-" + id); if (mt) mt.style.display = "";
@@ -784,11 +815,13 @@ function leaveRoom(id, delay) {
   setTimeout(() => {
     if (!MEET.in[id] || meetingFocus()?.participants.includes(id)) return;
     MEET.in[id] = false;
-    document.getElementById("mt-" + id).style.display = "none";
-    const path = meetingPath(id, seat(id), true).reverse().slice(1).concat([seat(id)]);
-    const el = document.getElementById("wk-" + id), [px, py] = iso(...INSIDE);
+    const standing = WALK[id]?.state === "standing", from = standing ? WALK[id].pos.slice() : INSIDE.slice();
+    if (!standing) document.getElementById("mt-" + id).style.display = "none";
+    let path = meetingPath(id, seat(id), true).reverse().concat([seat(id)]);
+    if (!standing) path = path.slice(1);
+    const el = document.getElementById("wk-" + id), [px, py] = iso(...from);
     el.setAttribute("transform", `translate(${px} ${py})`); el.style.display = "";
-    WALK[id] = { state: "back", pos: INSIDE.slice(), speed: 1.8, path, full: path, leaving: true };
+    WALK[id] = { state: "back", pos: from, speed: 1.8, path, full: path, leaving: true };
   }, delay);
 }
 function syncMeeting() {
@@ -946,6 +979,11 @@ function renderMeetings(full = false) {
 
 /* ---------- Ficha al pasar el mouse ---------- */
 function showTip(id, e) {
+  if (id === "zona-ti") {
+    $("#tip").innerHTML = `<div class="t-h"><span style="font-size:26px">🖥️</span><div><b>Soporte y TI</b><span class="t-s">Rodrigo · Elena · Martín</span></div></div>
+      <div>Redes, PCs, errores de código, Render y Neon. Súbeles capturas.</div><div class="t-hint">Clic para abrir el área</div>`;
+    return placeTip(e);
+  }
   if (id === "zona-marketing") {
     $("#tip").innerHTML = `<div class="t-h"><span style="font-size:26px">📣</span><div><b>Área de marketing</b><span class="t-s">Camila · Bruno · Mateo</span></div></div>
       <div>Páginas web, portafolio digital, plan de marketing y contenido.</div><div class="t-hint">Clic para abrir el área</div>`;
@@ -989,6 +1027,7 @@ async function clickAgent(id) {
   $("#tip").hidden = true;
   if (id === "sala") { const f = meetingFocus(); return openMeetings(f ? f.id : "panel"); }
   if (id === "zona-marketing") return openMarketing();
+  if (id === "zona-ti") return openTI();
   if (id === "aldair") {
     const first = tasks.find(t => t.status === "necesita_ok");
     if (first) return openTask(first.id);
@@ -1011,6 +1050,9 @@ const SUGG = {
   mentor: ["Plan de estudio de esta semana", "¿Qué debo aprender para vender automatizaciones con IA?"],
   marketing: ["Hazme el plan de marketing de este mes", "¿Cómo consigo mis primeros 3 clientes?", "Optimiza mi perfil de Google Business y LinkedIn"],
   web: ["Arma mi portafolio digital", "Crea una landing de servicios de automatización", "Mejora el diseño de mi portafolio"],
+  soporte: ["Mi internet está lento, te paso captura", "No puedo conectarme a la VPN", "Configura mi router para mi oficina"],
+  dev: ["Tengo un error en Python, te pego la traza", "Revisa mi código y sugiere mejoras", "¿Cómo estructuro una API con FastAPI y PostgreSQL?"],
+  devops: ["Revisa la salud de mi oficina", "Revisa los logs de Render de la última hora", "¿Cuánto ocupa mi base de datos en Neon?"],
   admin: ["Revisa si algún cliente respondió sobre pagos", "Correo amable para cobrar una factura vencida", "Checklist para iniciar un proyecto con un cliente"],
 };
 function setTarget(id) {
@@ -1122,10 +1164,10 @@ async function openTask(id) {
 }
 function closeDrawer() {
   resetViews(); document.body.classList.remove("drawer-open"); $("#drawer").classList.remove("open"); $("#drawer").setAttribute("aria-hidden", "true");
-  setTimeout(() => { if (!current && !meetView && !connView && !chatView && !setView && !mktView) $("#drawerBg").hidden = true; }, 250);
+  setTimeout(() => { if (!current && !meetView && !connView && !chatView && !setView && !mktView && !tiView) $("#drawerBg").hidden = true; }, 250);
 }
 $("#drawerBg").onclick = closeDrawer;
-document.addEventListener("keydown", e => { if (e.key === "Escape" && (current || meetView || connView || chatView || setView || mktView)) closeDrawer(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && (current || meetView || connView || chatView || setView || mktView || tiView)) closeDrawer(); });
 
 async function loadCurrent() {
   if (!current) return;
@@ -1207,6 +1249,12 @@ function proposalsBlock(t) {
         <div class="d-actions" style="margin-top:6px"><a class="btnlink" href="/preview/${encodeURIComponent(p.slug)}" target="_blank">👁 Ver vista previa ↗</a>
         ${r?.ok ? `<a class="btnlink" href="/p/${encodeURIComponent(p.slug)}" target="_blank">🌐 Abrir publicada ↗</a>` : ""}</div></div>`;
     }
+    if (p.tipo === "redeploy") {
+      const ctrlR = done ? (r ? `<span class="pill ${r.ok ? "aprobado" : "error"}">${r.ok ? "✓ iniciado" : "⚠ falló"}</span>` : `<span class="pill rechazado">no ejecutado</span>`)
+        : t.status !== "necesita_ok" ? "" : `<select class="pmode" data-i="${i}"><option value="run">Redesplegar al aprobar</option><option value="skip">No redesplegar</option></select>`;
+      return `<div class="prop"><div class="p-h"><span class="p-t">🔄 Redesplegar <b>${esc(p.titulo)}</b><span class="muted small">${esc(p.motivo || "")}</span></span>${ctrlR}</div>
+        ${r ? `<div class="small ${r.ok ? "ok-t" : "err-t"}">${esc(r.msg)}</div>` : ""}</div>`;
+    }
     const title = mail ? `✉️ Correo a <b>${esc(p.para)}</b>` : `📅 Evento: <b>${esc(p.titulo)}</b>`;
     const sub = mail ? `Asunto: ${esc(p.asunto)}${p.responder_a ? " · en respuesta a un correo" : ""}${p.cc ? ` · cc: ${esc(p.cc)}` : ""}`
       : `${whenText(p.inicio)}${p.invitados?.length ? ` · invitados: ${esc(p.invitados.join(", "))}` : ""}`;
@@ -1237,11 +1285,12 @@ const GLOGO = `<svg viewBox="0 0 48 48" width="30" height="30"><path fill="#EA43
 const GTOOLS = { jefe: "lee tu correo y calendario · propone correos y eventos", admin: "lee correos y calendario · propone correos de cobro",
   propuestas: "lee correos · propone envío de cotizaciones", prospeccion: "lee correos · propone mensajes a prospectos",
   portafolio: "lee correos · lee tu web o portafolio si le pasas el link",
-  marketing: "internet · ve tus páginas web", web: "crea páginas web (se publican con tu OK)", mentor: "ve tu calendario para planificar", contenido: "—" };
+  marketing: "internet · ve tus páginas web", web: "crea páginas web (se publican con tu OK)", mentor: "ve tu calendario para planificar", contenido: "—",
+  soporte: "internet · lee tus capturas y archivos", dev: "internet · lee tu código, trazas y capturas", devops: "revisa Render, Neon y la salud de tu oficina · propone redespliegues" };
 async function renderConnections() {
   if (!connView) return;
-  let g, web;
-  try { const st = await api("/api/integrations"); g = st.google; web = st.web || {}; } catch (e) { return toast({ title: "No pude cargar las conexiones", body: e.message }); }
+  let g, web, st;
+  try { st = await api("/api/integrations"); g = st.google; web = st.web || {}; } catch (e) { return toast({ title: "No pude cargar las conexiones", body: e.message }); }
   const redirect = location.origin + "/auth/google/callback";
   $("#dHead").innerHTML = `<span class="av" style="width:44px;height:44px;background:#f3eee6;display:grid;place-items:center;font-size:22px">🔌</span>
     <div class="who"><b>Conexiones</b><span class="muted">Las apps que tu equipo puede usar</span></div><button class="x" title="Cerrar (Esc)">✕</button>`;
@@ -1266,6 +1315,12 @@ async function renderConnections() {
     <div class="gcard"><div class="g-h"><span style="font-size:26px">🌐</span><div><b>Internet</b><div class="muted small">Todos los agentes pueden buscar en la web y leer páginas (con fuentes al final). Hasta 5 búsquedas por encargo.</div></div>
       <span class="pill ${web.enabled ? "aprobado" : "rechazado"}">${web.enabled ? "activo" : "apagado"}</span></div></div>
     <div class="acta"><h4>Qué puede hacer cada agente</h4>${agents.map(a => `<div class="act">${avatar(a.id, 26)}<span><b>${esc(a.nombre)}</b><br><span class="muted small">${GTOOLS[a.id] || "—"}</span></span></div>`).join("")}</div>
+    <div class="gcard"><div class="g-h"><span style="font-size:26px">☁️</span><div><b>Render y Neon</b><div class="muted small">Para que Martín revise tus servicios, despliegues, logs y bases de datos (solo lectura).</div></div>
+      <span class="pill ${st.render?.configured && st.neon?.configured ? "aprobado" : "rechazado"}">${[st.render?.configured && "Render ✓", st.neon?.configured && "Neon ✓"].filter(Boolean).join(" · ") || "sin claves"}</span></div>
+      <details class="guide"><summary><b>Cómo conectarlos</b></summary><ol>
+        <li><b>Render:</b> dashboard.render.com → tu foto → <b>Account Settings → API Keys → Create API Key</b>. Pégala en Render → Environment como <code>RENDER_API_KEY</code>.</li>
+        <li><b>Neon:</b> console.neon.tech → <b>Account settings → API keys → Create</b>. Pégala como <code>NEON_API_KEY</code>. Si tu cuenta usa organización, agrega también <code>NEON_ORG_ID</code> (lo ves en la URL de tu organización).</li>
+        <li>Guarda y espera el redespliegue. Martín nunca cambia nada sin tu OK.</li></ol></details></div>
     <div class="gcard"><div class="g-h"><span style="font-size:26px">💬</span><div><b>WhatsApp</b><div class="muted small">Próximamente · requiere WhatsApp Business (API oficial de Meta)</div></div><span class="pill">pronto</span></div></div>`;
   $("#dFoot").innerHTML = `<div class="muted small">🔒 Los agentes solo <b>leen</b>. Enviar un correo o crear un evento siempre pasa por tu OK al aprobar el borrador.</div>`;
   $("#gConnect")?.addEventListener("click", () => location.href = "/auth/google/start");
@@ -1285,7 +1340,7 @@ async function renderConnections() {
 
 /* ================= Chats ================= */
 let chatCur = null, chatTimer = null, chatView = null, chatTab = "interno", chatKey = "", setView = false, clientChats = null;
-function resetViews() { current = null; meetView = null; connView = false; chatView = null; setView = false; mktView = false; }
+function resetViews() { current = null; meetView = null; connView = false; chatView = null; setView = false; mktView = false; tiView = false; }
 function openChats(view = "list") { resetViews(); chatView = view; chatKey = ""; showDrawer(); renderChat(true); }
 async function startChat(agent, content, attachments = []) {
   try {
@@ -1410,14 +1465,53 @@ async function renderMarketing() {
   $("#dBody").querySelectorAll("[data-copy]").forEach(b => b.onclick = () => { navigator.clipboard.writeText(b.dataset.copy); b.textContent = "✓"; });
 }
 
+/* ================= Área de TI ================= */
+let tiView = false;
+async function openTI() { resetViews(); tiView = true; showDrawer(); renderTI(); }
+async function renderTI() {
+  if (!tiView) return;
+  const st = await api("/api/integrations");
+  $("#dHead").innerHTML = `<span class="av" style="width:44px;height:44px;background:#dde7ef;display:grid;place-items:center;font-size:22px">🖥️</span>
+    <div class="who"><b>Soporte y TI</b><span class="muted">Rodrigo · Elena · Martín</span></div><button class="x" title="Cerrar (Esc)">✕</button>`;
+  $("#dHead .x").onclick = closeDrawer;
+  const team = ["soporte", "dev", "devops"].map(id => { const a = agentOf(id);
+    return `<div class="act">${avatar(id, 30)}<span style="flex:1"><b>${esc(a.nombre)}</b><br><span class="muted small">${esc(a.rol)}</span></span>
+      <button class="ghost sm" data-chat="${id}">💬 Chatear</button></div>`; }).join("");
+  const quick = [["soporte", "Mi internet está lento y se corta, te paso una captura del speedtest"],
+                 ["soporte", "La impresora de la oficina no imprime desde mi laptop"],
+                 ["dev", "Tengo este error en mi app Flask, te pego la traza"],
+                 ["dev", "Revisa este código y dime qué mejorarías (te lo adjunto)"],
+                 ["devops", "Revisa si mi oficina en Render está bien y cuánto ocupa la base de datos"],
+                 ["devops", "¿Por qué mi servicio de Render tarda en cargar? Revisa los logs"]];
+  $("#dBody").innerHTML = `<div class="acta"><h4>Equipo</h4>${team}</div>
+    <div class="note" style="text-align:left">📎 Tip: abre un chat y <b>pega una captura con Ctrl+V</b> o adjunta el archivo del error. Mientras más contexto, mejor el diagnóstico.</div>
+    <div class="acta"><h4>Problemas comunes</h4>${quick.map(([id, q]) => `<div class="act" data-q="${esc(q)}" data-a="${id}">${avatar(id, 24)}<span>${esc(q)}</span></div>`).join("")}</div>
+    <div class="gcard"><div class="g-h"><span style="font-size:22px">☁️</span><div><b>Lo que ve Martín</b><div class="muted small">Salud de tu oficina: siempre. Render y Neon: con sus claves.</div></div></div>
+      <div class="d-actions"><span class="pill ${st.render?.configured ? "aprobado" : "rechazado"}">Render ${st.render?.configured ? "✓" : "sin clave"}</span>
+      <span class="pill ${st.neon?.configured ? "aprobado" : "rechazado"}">Neon ${st.neon?.configured ? "✓" : "sin clave"}</span><span class="sp"></span>
+      <button class="ghost sm" id="tiConn">🔌 Configurar</button></div></div>
+    <div class="gcard"><div class="g-h"><span style="font-size:22px">🧠</span><div><b>Lo que el equipo sabe de ti</b><div class="muted small">Tu stack, equipos, red, clientes y preferencias. Mientras más completo, mejores respuestas.</div></div>
+      <button class="ghost sm" id="tiKb">Editar</button></div></div>`;
+  $("#dFoot").innerHTML = `<div class="muted small">🔒 Martín solo mira. Un redespliegue o cualquier cambio siempre espera tu OK.</div>`;
+  $("#dBody").querySelectorAll("[data-chat]").forEach(b => b.onclick = () => { setTarget(b.dataset.chat); openChats("list"); });
+  $("#dBody").querySelectorAll("[data-q]").forEach(el => el.onclick = () => startChat(el.dataset.a, el.dataset.q));
+  $("#tiConn").onclick = openConnections;
+  $("#tiKb").onclick = () => openSettings("kb");
+}
+
 /* ================= Perfil y tarifas ================= */
-async function openSettings() { resetViews(); setView = true; showDrawer(); renderSettings(); }
+async function openSettings(focus) { resetViews(); setView = true; showDrawer(); await renderSettings(); if (focus === "kb") { $("#sKb").scrollIntoView({ block: "center" }); $("#sKb").focus(); } }
 async function renderSettings() {
   const st = await api("/api/settings"), link = location.origin + "/cotizar";
   $("#dHead").innerHTML = `<span class="av" style="width:44px;height:44px;background:#f3eee6;display:grid;place-items:center;font-size:22px">⚙️</span>
     <div class="who"><b>Perfil y tarifas</b><span class="muted">Lo que todos tus agentes saben de tu negocio</span></div><button class="x" title="Cerrar (Esc)">✕</button>`;
   $("#dHead .x").onclick = closeDrawer;
   $("#dBody").innerHTML = `<div class="sched">
+    <div class="gcard"><div class="g-h"><span style="font-size:24px">🧠</span><div><b>Lo que tu equipo sabe de ti</b>
+      <div class="muted small">Todos los agentes lo leen. Escribe tu stack, tus equipos, tu red, tus clientes y cómo te gusta trabajar.</div></div></div>
+      <textarea id="sKb" rows="6" placeholder="Ej:&#10;- Soy desarrollador full stack en Python (FastAPI, Flask), uso PostgreSQL y React&#10;- Mi laptop: Windows 11, 16 GB RAM. Router de casa: MikroTik hEX&#10;- Mis proyectos en GitHub: aldairdiazcruz10 (sistema-tramites-flask, sga-fullstack…)&#10;- Trabajo en una empresa (no mencionar Nexus en público)&#10;- Prefiero respuestas cortas y con pasos numerados">${esc(st.conocimiento)}</textarea>
+      <label class="lbl">Memoria del equipo <span class="muted small">(lo que los agentes guardaron de tus conversaciones; puedes corregir o borrar)</span></label>
+      <textarea id="sMem" rows="3" placeholder="Aún vacía">${esc(st.memoria)}</textarea></div>
     <label class="lbl">Nombre de tu marca</label><input id="sMarca" placeholder="Ej: Bubitec" value="${esc(st.marca)}">
     <label class="lbl">Servicios <span class="muted small">(uno por línea)</span></label>
     <textarea id="sServ" rows="4" placeholder="Desarrollo web full stack&#10;Automatización de procesos&#10;APIs e integraciones&#10;Redes e infraestructura">${esc(st.servicios)}</textarea>
@@ -1435,12 +1529,13 @@ async function renderSettings() {
       <label class="lbl">Tus reglas para Sofía</label>
       <textarea id="sReglas" rows="4" placeholder="- Aprueba posts y planes si no inventan datos y suenan a mi marca&#10;- Las cotizaciones de más de S/ 3,000 déjamelas a mí&#10;- Si algo menciona a Nexus, no lo apruebes">${esc(st.reglas_sofia)}</textarea></div></div>`;
   $("#dFoot").innerHTML = `<div class="d-actions"><button class="ok" id="sSave">Guardar</button><span class="sp"></span><span class="muted small">Se aplica desde el siguiente mensaje</span></div>`;
-  ["sServ", "sPub", "sTar", "sReglas"].forEach(id => grow($("#" + id)));
+  ["sServ", "sPub", "sTar", "sReglas", "sKb", "sMem"].forEach(id => grow($("#" + id)));
   $("#cpLink").onclick = e => { navigator.clipboard.writeText(link); e.target.textContent = "✓ Copiado"; };
   $("#sSave").onclick = () => act(() => api("/api/settings", { method: "PUT", body: JSON.stringify({
     marca: $("#sMarca").value.trim(), servicios: $("#sServ").value, publico: $("#sPub").value, tarifas: $("#sTar").value,
     chat_publico: $("#sPubOn").checked ? "1" : "0", mostrar_rangos: $("#sRangos").checked ? "1" : "0",
-    delegar_sofia: $("#sDeleg").checked ? "1" : "0", reglas_sofia: $("#sReglas").value }) }),
+    delegar_sofia: $("#sDeleg").checked ? "1" : "0", reglas_sofia: $("#sReglas").value,
+    conocimiento: $("#sKb").value, memoria: $("#sMem").value }) }),
     () => { toast({ title: "Perfil guardado ✓", body: "Tus agentes ya lo usan" }); say("propuestas", "¡Anotado! 📝"); });
 }
 

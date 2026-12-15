@@ -332,7 +332,9 @@ def _base_url(request: Request) -> str:
 def integrations():
     from . import google
     from .config import WEB_ACCESS
-    return {"google": google.status(), "web": {"enabled": WEB_ACCESS}}
+    import os
+    return {"google": google.status(), "web": {"enabled": WEB_ACCESS},
+            "render": {"configured": bool(os.getenv("RENDER_API_KEY"))}, "neon": {"configured": bool(os.getenv("NEON_API_KEY"))}}
 
 
 @app.get("/auth/google/start")
@@ -372,7 +374,7 @@ def google_disconnect():
 
 
 # ---------- Perfil y tarifas ----------
-SETTING_KEYS = ("marca", "servicios", "publico", "tarifas", "chat_publico", "mostrar_rangos", "delegar_sofia", "reglas_sofia")
+SETTING_KEYS = ("marca", "servicios", "publico", "tarifas", "chat_publico", "mostrar_rangos", "delegar_sofia", "reglas_sofia", "conocimiento", "memoria")
 
 
 @app.get("/api/settings")
@@ -386,7 +388,7 @@ def put_settings(body: dict):
     from .db import set_setting
     for k, v in body.items():
         if k in SETTING_KEYS:
-            set_setting(k, str(v)[:8000])
+            set_setting(k, str(v)[:20000])
     return get_settings()
 
 

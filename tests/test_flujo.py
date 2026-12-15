@@ -13,7 +13,7 @@ from app.main import app  # noqa: E402
 
 def test_flujo_completo():
     with TestClient(app) as c:
-        assert len(c.get("/api/agents").json()) == 9
+        assert len(c.get("/api/agents").json()) == 12
 
         # crear tarea -> el agente la ejecuta -> espera mi OK
         t = c.post("/api/tasks", json={"agent": "contenido", "instructions": "3 hooks para restaurantes"}).json()
@@ -56,7 +56,7 @@ def test_reuniones():
     with TestClient(app) as c:
         # reunión ahora con todos: empieza, se simula y deja acta + acciones
         m = c.post("/api/meetings", json={"title": "Reunión con todos", "participants": ["todos"]}).json()
-        assert len(m["participants"]) == 9
+        assert len(m["participants"]) == 12
         m = c.get(f"/api/meetings/{m['id']}").json()
         assert m["status"] == "terminada" and m["transcript"] and m["actions"]
 
@@ -315,3 +315,54 @@ def test_adjuntos():
         with SessionLocal() as s:
             h = history(s, ch["id"])
         assert isinstance(h[0]["content"], list) and "S/ 3,000" in h[0]["content"][0]["text"]
+
+
+def test_ti_memoria_e_infra(monkeypatch):
+    import json
+
+    from app import infra, memory
+    from app.agents import AGENTS, build_system
+    from app.db import SessionLocal, Task
+
+    with TestClient(app) as c:
+        # conocimiento + memoria llegan a todos los agentes
+        c.put("/api/settings", json={"conocimiento": "Stack: Python + FastAPI. Router MikroTik.", "memoria": ""})
+        h = memory.make_handler("Rodrigo")
+        assert "Guardado" in h("recordar", {"dato": "Usa Windows 11 en su laptop"})
+        assert "No guardo" in h("recordar", {"dato": "La contraseña del WiFi es 1234"})
+        assert "Ya estaba" in h("recordar", {"dato": "usa windows 11 en su laptop"})
+        sp = build_system(AGENTS["soporte"])
+        assert "MikroTik" in sp and "Windows 11" in sp
+
+        # Martín: salud de la oficina sin claves, Render con respuestas simuladas
+        assert "Tareas:" in infra.office_status() and "Render ✗" in infra.office_status()
+        calls = []
+
+        def fake_render(method, path, **kw):
+            calls.append((method, path, kw))
+            if path == "/services":
+                return [{"cursor": "x", "service": {"id": "srv-1", "name": "oficina-agentes", "type": "web_service", "suspended": "not_suspended",
+                                                    "serviceDetails": {"url": "https://x.onrender.com"}}}]
+            if path.endswith("/deploys") and method == "GET":
+                return [{"cursor": "y", "deploy": {"id": "dep-1", "status": "live", "createdAt": "2026-12-15T10:00:00Z", "commit": {"message": "fix"}}}]
+            if path == "/services/srv-1":
+                return {"id": "srv-1", "ownerId": "tea-1"}
+            if path == "/logs":
+                return {"logs": [{"timestamp": "2026-12-15T10:00:05Z", "message": "ERROR boom"}], "hasMore": False}
+            return {"id": "dep-2"}
+        monkeypatch.setattr(infra, "_render", fake_render)
+        assert "oficina-agentes" in infra.render_services() and "live" in infra.render_deploys("srv-1")
+        assert "ERROR boom" in infra.render_logs("srv-1", 30, None, True)
+        assert ("ownerId", "tea-1") in calls[-1][2]["params"] and ("level", "error") in calls[-1][2]["params"]
+
+        # redespliegue: solo propuesta, se ejecuta al aprobar
+        props = []
+        assert "solo si Aldair" in infra.make_handler(props)("proponer_redespliegue", {"service_id": "srv-1", "motivo": "se cayó"})
+        t = c.post("/api/tasks", json={"agent": "devops", "instructions": "revisa por qué se cayó"}).json()
+        with SessionLocal() as s:
+            s.get(Task, t["id"]).proposals = json.dumps(props)
+            s.commit()
+        t = c.post(f"/api/tasks/{t['id']}/approve", json={"execute": [{"index": 0, "mode": "run"}]}).json()
+        assert t["results"][0]["ok"] and "Despliegue iniciado" in t["results"][0]["msg"]
+        assert calls[-1][0] == "POST" and calls[-1][1] == "/services/srv-1/deploys"
+        c.put("/api/settings", json={"conocimiento": "", "memoria": ""})

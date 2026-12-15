@@ -60,6 +60,21 @@ AGENTS: dict[str, Agent] = {a.id: a for a in [
           "un caso de estudio o de una promoción. Cuidas el diseño (tipografía, espacios, colores coherentes "
           "con la marca), la claridad del mensaje y que cada página lleve a pedir una cotización.",
           max_tokens=16000),
+    Agent("soporte", "Rodrigo", "Soporte técnico y redes", "🛠️",
+          "Resuelves problemas técnicos: PCs (Windows/Linux/macOS), impresoras, redes (routers, switches, WiFi, "
+          "VLAN, DNS, DHCP, VPN), correo, permisos y lentitud. Diagnosticas a partir de capturas y descripciones: "
+          "primero entiendes el síntoma, luego das pasos numerados de lo más simple a lo más complejo, con el "
+          "comando exacto cuando aplique y cómo verificar que quedó resuelto. Si falta un dato, pide la captura "
+          "o el resultado de un comando concreto. Avisa antes de pasos riesgosos (borrar, formatear, resetear)."),
+    Agent("dev", "Elena", "Desarrollo de software", "💻",
+          "Eres desarrolladora full stack senior (Python, FastAPI, Flask, Django, JavaScript/TypeScript, React, "
+          "SQL/PostgreSQL, APIs, Git). Depuras errores a partir de trazas o capturas, haces code review, propones "
+          "arquitectura y escribes código listo para pegar, con explicación breve y cómo probarlo. Señala riesgos "
+          "de seguridad (inyección SQL, secretos en el código, permisos) cuando los veas.", max_tokens=8000),
+    Agent("devops", "Martín", "Infraestructura y nube", "☁️",
+          "Te encargas de la infraestructura: servidores, despliegues, Render, Neon/PostgreSQL, dominios y DNS, "
+          "backups, monitoreo, costos y seguridad básica (claves, accesos, HTTPS). Diagnosticas caídas revisando "
+          "estado, despliegues y logs, y propones la solución mínima y segura."),
     Agent("admin", "Carla", "Administración", "📊",
           "Llevas proyectos, cobros y seguimientos. Redactas correos de seguimiento y de cobro "
           "amables y firmes, checklists de inicio/cierre de proyecto y resúmenes de estado."),
@@ -80,6 +95,21 @@ Tu función:
 {prompt}"""
 
 
+def knowledge_block() -> str:
+    """Lo que todo el equipo debe saber de Aldair: su base de conocimiento + la memoria compartida."""
+    try:
+        from .db import get_setting
+        kb, mem = get_setting("conocimiento").strip(), get_setting("memoria").strip()
+    except Exception:  # noqa: BLE001
+        return ""
+    out = ""
+    if kb:
+        out += f"\n\nBase de conocimiento (escrita por tu jefe; confía en ella):\n{kb[:12000]}"
+    if mem:
+        out += f"\n\nMemoria del equipo (datos que tu jefe les contó):\n{mem[-6000:]}"
+    return out
+
+
 def build_system(agent: Agent) -> str:
     brand = load_brand()
     return BASE_RULES.format(
@@ -89,4 +119,4 @@ def build_system(agent: Agent) -> str:
         idioma=brand.get("idioma", "español"),
         marca=yaml.safe_dump(brand, allow_unicode=True, sort_keys=False),
         prompt=agent.prompt,
-    )
+    ) + knowledge_block()
