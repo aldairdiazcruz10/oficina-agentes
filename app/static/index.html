@@ -149,6 +149,7 @@
   .msg.old .bub { opacity:.6; }
   .md h1,.md h2,.md h3 { margin:.6em 0 .3em; line-height:1.25; } .md h1 { font-size:18px; } .md h2 { font-size:16px; } .md h3 { font-size:15px; }
   .md p { margin:.45em 0; } .md ul,.md ol { padding-left:1.3em; margin:.4em 0; } .md li { margin:.2em 0; }
+  .md img { max-width:100%; max-height:420px; border-radius:10px; display:block; margin:8px 0; box-shadow:0 2px 10px rgba(0,0,0,.12); }
   .md code { background:var(--soft); padding:1px 5px; border-radius:5px; font-size:13px; }
   .md pre { background:#1f1d1a; color:#f3efe8; padding:10px 12px; border-radius:10px; overflow:auto; }
   .md pre code { background:none; color:inherit; }
@@ -1346,6 +1347,14 @@ async function renderConnections() {
     <div class="gcard"><div class="g-h"><span style="font-size:26px">🌐</span><div><b>Internet</b><div class="muted small">Todos los agentes pueden buscar en la web y leer páginas (con fuentes al final). Hasta 5 búsquedas por encargo.</div></div>
       <span class="pill ${web.enabled ? "aprobado" : "rechazado"}">${web.enabled ? "activo" : "apagado"}</span></div></div>
     <div class="acta"><h4>Qué puede hacer cada agente</h4>${agents.map(a => `<div class="act">${avatar(a.id, 26)}<span><b>${esc(a.nombre)}</b><br><span class="muted small">${GTOOLS[a.id] || "—"}</span></span></div>`).join("")}</div>
+    <div class="gcard"><div class="g-h"><span style="font-size:26px">🎨</span><div><b>Imágenes con IA (Google Gemini)</b><div class="muted small">Camila, Mateo y Bruno generan posts, banners, fotos y bocetos de logo · este mes: ${st.imagenes?.usadas ?? 0}/${st.imagenes?.tope ?? 60} (~US$ ${st.imagenes?.gasto_estimado_usd ?? 0})</div></div>
+      <span class="pill ${st.imagenes?.conectado ? "aprobado" : "rechazado"}">${st.imagenes?.conectado ? "activo" : "sin clave"}</span></div>
+      <details class="guide"><summary><b>Cómo conectarlo</b></summary><ol>
+        <li>Entra a <b>aistudio.google.com</b> con tu cuenta de Google → <b>Get API key → Create API key</b>.</li>
+        <li>En ese proyecto activa la <b>facturación</b> (Set up billing). La generación de imágenes es de pago: ~US$ ${st.imagenes?.costo_por_imagen_usd ?? 0.07} por imagen.</li>
+        <li>Recomendado: en Google Cloud → <b>Facturación → Presupuestos</b>, crea un presupuesto de US$ 5 con alerta por correo.</li>
+        <li>Pega la clave en Render → oficina-agentes → Environment como <code>GEMINI_API_KEY</code> (no la pegues en ningún chat).</li>
+        <li>El tope de imágenes por mes lo cambias en ⚙️ Perfil y tarifas.</li></ol></details></div>
     <div class="gcard"><div class="g-h"><span style="font-size:26px">☁️</span><div><b>Render y Neon</b><div class="muted small">Para que Martín revise tus servicios, despliegues, logs y bases de datos (solo lectura).</div></div>
       <span class="pill ${st.render?.configured && st.neon?.configured ? "aprobado" : "rechazado"}">${[st.render?.configured && "Render ✓", st.neon?.configured && "Neon ✓"].filter(Boolean).join(" · ") || "sin claves"}</span></div>
       <details class="guide"><summary><b>Cómo conectarlos</b></summary><ol>
@@ -1619,6 +1628,9 @@ async function renderSettings() {
       <label class="switch"><input type="checkbox" id="sPubOn" ${st.chat_publico === "1" ? "checked" : ""}><span></span></label></div>
       <div class="fb-row"><code class="copy" style="flex:1;padding:8px">${esc(link)}</code><button class="ghost sm" id="cpLink">Copiar link</button><a class="ghost sm btnlink" href="/cotizar" target="_blank">Abrir ↗</a></div>
       <label class="when"><input type="checkbox" id="sRangos" ${st.mostrar_rangos === "1" ? "checked" : ""}> Valeria puede dar un <b>rango de precio aproximado</b> en el chat</label></div>
+    <div class="gcard"><div class="g-h"><span style="font-size:24px">🎨</span><div><b>Tope de imágenes con IA por mes</b>
+      <div class="muted small">Cuando se llega al tope, el equipo deja de generar hasta el mes siguiente (~US$ 0.07 c/u).</div></div></div>
+      <input id="sTope" type="number" min="0" max="2000" style="max-width:120px" value="${esc(st.tope_imagenes_mes || "60")}"></div>
     <div class="gcard"><div class="g-h">${avatar("jefe", 30)}<div><b>Delegar en Sofía</b>
       <div class="muted small">Cuando un agente termina, Sofía lo revisa: aprueba lo interno, pide correcciones (1 vez) o te deja una nota. Correos, eventos, páginas públicas y clientes siempre esperan tu OK.</div></div>
       <label class="switch"><input type="checkbox" id="sDeleg" ${st.delegar_sofia === "1" ? "checked" : ""}><span></span></label></div>
@@ -1631,7 +1643,7 @@ async function renderSettings() {
     marca: $("#sMarca").value.trim(), servicios: $("#sServ").value, publico: $("#sPub").value, tarifas: $("#sTar").value,
     chat_publico: $("#sPubOn").checked ? "1" : "0", mostrar_rangos: $("#sRangos").checked ? "1" : "0",
     delegar_sofia: $("#sDeleg").checked ? "1" : "0", reglas_sofia: $("#sReglas").value,
-    conocimiento: $("#sKb").value, memoria: $("#sMem").value }) }),
+    conocimiento: $("#sKb").value, memoria: $("#sMem").value, tope_imagenes_mes: String(Math.max(0, parseInt($("#sTope").value) || 0)) }) }),
     () => { toast({ title: "Perfil guardado ✓", body: "Tus agentes ya lo usan" }); say("propuestas", "¡Anotado! 📝"); });
 }
 

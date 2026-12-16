@@ -25,6 +25,8 @@ services:
         sync: false
       - key: GITHUB_TOKEN          # opcional: Elena y Bruno proponen cambios como PR
         sync: false
+      - key: GEMINI_API_KEY        # opcional: imágenes con IA para Camila, Mateo y Bruno (de pago, con tope mensual)
+        sync: false
       - key: RUN_INLINE
         value: "1"
       - key: WEB_ACCESS        # 1 = los agentes pueden buscar y leer en internet

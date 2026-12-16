@@ -13,7 +13,7 @@ from .db import Page, SessionLocal, now
 
 CSP = ("sandbox allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation; "
        "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
-       "img-src https: data:; media-src https:; form-action 'none'; base-uri 'none'")
+       "img-src 'self' https: data:; media-src https:; form-action 'none'; base-uri 'none'")
 
 
 def slugify(text: str) -> str:

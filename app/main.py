@@ -31,7 +31,7 @@ app = FastAPI(title="Agencia de agentes", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
-PUBLIC_PATHS = ("/health", "/cotizar", "/api/public/", "/static/vendor/", "/p/")  # sin contraseña: chat público para clientes
+PUBLIC_PATHS = ("/health", "/cotizar", "/api/public/", "/static/vendor/", "/p/", "/media/")  # sin contraseña: chat público para clientes
 
 
 @app.middleware("http")
@@ -335,7 +335,26 @@ def integrations():
     import os
     return {"google": google.status(), "web": {"enabled": WEB_ACCESS},
             "render": {"configured": bool(os.getenv("RENDER_API_KEY"))}, "neon": {"configured": bool(os.getenv("NEON_API_KEY"))},
-            "github": {"configured": bool(os.getenv("GITHUB_TOKEN")), "repos": os.getenv("GITHUB_REPOS", "")}}
+            "github": {"configured": bool(os.getenv("GITHUB_TOKEN")), "repos": os.getenv("GITHUB_REPOS", "")},
+            "imagenes": __import__("app.images", fromlist=["usage"]).usage()}
+
+
+@app.get("/media/{key}")
+def media(key: str):
+    """Imágenes generadas, públicas solo con su enlace firmado (para usarlas en páginas publicadas)."""
+    import hmac as _h
+
+    from .db import Attachment
+    from .images import media_token
+    aid, _, tok = key.partition("-")
+    if not aid.isdigit() or not _h.compare_digest(tok, media_token(int(aid))):
+        raise HTTPException(404, "No encontrado")
+    with SessionLocal() as s:
+        a = s.get(Attachment, int(aid))
+        if a is None or not a.mime.startswith("image/"):
+            raise HTTPException(404, "No encontrado")
+        return Response(a.data, media_type=a.mime, headers={"Cache-Control": "public, max-age=86400",
+                        "Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff"})
 
 
 @app.get("/auth/google/start")
@@ -375,7 +394,7 @@ def google_disconnect():
 
 
 # ---------- Perfil y tarifas ----------
-SETTING_KEYS = ("marca", "servicios", "publico", "tarifas", "chat_publico", "mostrar_rangos", "delegar_sofia", "reglas_sofia", "conocimiento", "memoria")
+SETTING_KEYS = ("marca", "servicios", "publico", "tarifas", "chat_publico", "mostrar_rangos", "delegar_sofia", "reglas_sofia", "conocimiento", "memoria", "tope_imagenes_mes")
 
 
 @app.get("/api/settings")

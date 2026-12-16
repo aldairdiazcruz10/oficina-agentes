@@ -96,6 +96,13 @@ def build(agent_id: str, proposals: list, session=None, can_delegate: bool = Tru
             handlers.update({t["name"]: gh for t in gtools})
             extra += github.PROMPT.format(jefe=jefe)
 
+    from . import images
+    if agent_id in images.AGENTS_WITH_IMAGES and images.configured():  # imágenes con IA (Google Gemini)
+        tools.append(images.T_IMAGEN)
+        handlers["generar_imagen"] = images.make_handler()
+        u = images.usage()
+        extra += images.PROMPT.format(jefe=jefe, usadas=u["usadas"], tope=u["tope"])
+
     if session is not None:
         extra += recent_work(session, agent_id, exclude_task)
 

@@ -583,3 +583,28 @@ def test_proponer_y_ejecutar_despliegue(monkeypatch):
     monkeypatch.setattr(infra, "render_create", lambda *a, env=None: calls.update(args=a) or {"url": "https://mi-bodega.onrender.com", "dashboard": "", "id": "s"})
     msg = actions.execute(props[0], "run")
     assert "mi-bodega.onrender.com" in msg and calls["args"][1] == "https://github.com/aldair/mi-bodega"
+
+
+def test_imagenes_con_tope_y_enlace_publico(monkeypatch):
+    import app.images as images
+    from app.toolkit import build
+
+    assert "generar_imagen" not in {t["name"] for t in build("marketing", [])[1]}  # sin clave, no aparece
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    png = b"\x89PNG\r\n\x1a\nfake"
+    monkeypatch.setattr(images, "_call_api", lambda prompt, ratio, ref: (png, "image/png"))
+    with TestClient(app) as c:
+        c.put("/api/settings", json={"tope_imagenes_mes": "2"})
+        names = {t["name"] for t in build("marketing", [])[1]}
+        assert "generar_imagen" in names and "generar_imagen" not in {t["name"] for t in build("dev", [])[1]}
+        h = build("marketing", [])[2]["generar_imagen"]
+        out = h("generar_imagen", {"descripcion": "Post de lanzamiento", "formato": "4:5", "nombre": "Post Lanzamiento"})
+        assert out[0]["text"].startswith("Imagen generada") and out[1]["type"] == "image"
+        aid = int(out[0]["text"].split("id=")[1].split(")")[0])
+        link = [l for l in out[0]["text"].splitlines() if l.startswith("Enlace público")][0].split(": ")[1]
+        assert c.get(link).content == png                       # público con firma
+        assert c.get(f"/media/{aid}-malafirma").status_code == 404
+        assert c.get(f"/api/uploads/{aid}").status_code == 200
+        h("generar_imagen", {"descripcion": "otra"})
+        assert "tope" in h("generar_imagen", {"descripcion": "tercera"})  # tope de 2 alcanzado
+        assert c.get("/api/integrations").json()["imagenes"]["usadas"] == 2
