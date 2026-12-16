@@ -32,8 +32,19 @@ def _mock(messages: list[dict]) -> str:
 
 def _call(**kw):
     """Llama a la API en modo streaming: permite respuestas largas (proyectos completos) sin cortes por tiempo."""
-    with _get_client().messages.stream(**kw) as st:
-        return st.get_final_message()
+    try:
+        with _get_client().messages.stream(**kw) as st:
+            return st.get_final_message()
+    except Exception as e:  # noqa: BLE001 — errores comunes explicados en español
+        msg = str(e)
+        if "credit balance is too low" in msg:
+            raise RuntimeError("💳 Se acabó el saldo de tu cuenta de Claude API. Recarga en console.anthropic.com → "
+                               "Settings → Billing (puedes activar la recarga automática) y luego pulsa Reintentar.") from e
+        if "rate_limit" in msg or "429" in msg:
+            raise RuntimeError("⏳ Demasiadas solicitudes a la vez a la API de Claude. Espera un minuto y pulsa Reintentar.") from e
+        if "overloaded" in msg or "529" in msg:
+            raise RuntimeError("⏳ La API de Claude está saturada en este momento. Espera unos minutos y pulsa Reintentar.") from e
+        raise
 
 
 CUT = ("\n\n⚠ *La respuesta se cortó porque era demasiado larga. Pídeme dividirla en partes "
